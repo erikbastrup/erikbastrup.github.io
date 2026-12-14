@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121418">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Spelhörnan</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#2a2f3a,#0d0f13 70%);color:#fff;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;
+  padding:calc(env(safe-area-inset-top) + 40px) 18px 40px;-webkit-tap-highlight-color:transparent}
+h1{font-size:38px;font-weight:900;letter-spacing:-1px}
+.sub{opacity:.6;margin:6px 0 28px}
+.games{display:flex;flex-direction:column;gap:16px;width:100%;max-width:420px}
+a.game{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;text-decoration:none;color:#fff;
+  box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .1s}
+a.game:active{transform:scale(.97)}
+.ic{font-size:48px;width:72px;height:72px;display:flex;align-items:center;justify-content:center;border-radius:18px;flex:none}
+.name{font-size:22px;font-weight:900}.desc{font-size:14px;opacity:.8;margin-top:3px;line-height:1.35}
+.snake{background:linear-gradient(135deg,#123a2c,#102236);border:1px solid rgba(94,255,160,.3)}
+.snake .ic{background:rgba(94,255,160,.12)}
+.td{background:linear-gradient(135deg,#4a3420,#2a1d12);border:1px solid rgba(246,215,122,.35)}
+.td .ic{background:rgba(246,215,122,.12)}
+.td .name{font-family:Georgia,"Palatino Linotype",serif;color:#f6d77a}
+</style>
+</head>
+<body>
+<h1>🎮 Spelhörnan</h1>
+<div class="sub">Små spel för telefonen</div>
+<div class="games">
+  <a class="game td" href="/borgen-td/"><div class="ic">🏰</div><div><div class="name">Borgen TD</div>
+    <div class="desc">Tower defense – bygg torn och labyrinter, stoppa goblins, orcher, troll och draken.</div></div></a>
+  <a class="game snake" href="/Snakeish/snake/"><div class="ic">🐍</div><div><div class="name">Snakeish</div>
+    <div class="desc">Snake med twist – bit dig själv i svansen så blir den sten.</div></div></a>
+</div>
+</body>
+</html>
