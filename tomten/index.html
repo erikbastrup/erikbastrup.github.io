@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1437">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tomtens natt</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0b1437;color:#fff;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;gap:8px;
+  padding:calc(env(safe-area-inset-top) + 10px) 12px 0;pointer-events:none}
+.pill{background:rgba(8,14,40,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;
+  padding:6px 13px;font-weight:800;font-size:16px;white-space:nowrap}
+#score{font-size:21px;min-width:54px;text-align:center}
+#combo{color:#ffd65c;opacity:0;transition:opacity .2s}
+.spacer{flex:1}
+button{font-family:inherit}
+button.icon{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.18);
+  background:rgba(8,14,40,.55);color:#fff;font-size:17px;cursor:pointer}
+.overlay{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:24px;transition:opacity .25s;background:linear-gradient(rgba(8,14,40,.35),rgba(8,14,40,.8))}
+.overlay.hidden{opacity:0;pointer-events:none;visibility:hidden}
+h1{font-size:50px;font-weight:900;letter-spacing:-1.5px;line-height:1.05;text-shadow:0 4px 0 #b3202c,0 10px 30px rgba(0,0,0,.5)}
+.sub{opacity:.85;margin:12px 0 28px;font-size:18px}
+.big{font-size:84px;font-weight:900;line-height:1;text-shadow:0 5px 0 #b3202c}
+.rec{color:#ffd65c;font-weight:800}
+.play{font-size:21px;font-weight:900;padding:16px 52px;border-radius:999px;border:0;cursor:pointer;color:#fff;
+  background:#d42c3a;box-shadow:0 6px 0 #8f1722,0 14px 34px rgba(0,0,0,.4)}
+.play:active{transform:translateY(4px);box-shadow:0 2px 0 #8f1722}
+.back{margin-top:30px;color:#fff;opacity:.7;text-decoration:none;font-size:15px;padding:10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="pill" id="score">0</div>
+  <div class="pill" id="lives"></div>
+  <div class="pill" id="combo"></div>
+  <div class="spacer"></div>
+  <button class="icon" id="mute" aria-label="Ljud">🔊</button>
+  <button class="icon" id="pause" aria-label="Paus">⏸</button>
+</div>
+<div id="ov" class="overlay"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), cv=$('c'), ctx=cv.getContext('2d');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const TAU=Math.PI*2, rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Världen är alltid 700 enheter hög, bredden följer skärmen. */
+const H=700, G=1100;
+let W=400, scale=1, dpr=1;
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=innerWidth*dpr; cv.height=innerHeight*dpr;
+  scale=cv.height/H; W=cv.width/scale;
+  if(state!=='play') fill();
+}
+
+let state='menu', score=0, best=+store.get('tomtenBest')||0, lives=3, combo=0, speed=0, time=0, dist=0;
+let houses=[], gifts=[], parts=[], texts=[], shake=0, cool=0, nextX=0, count=0;
+const santaX=()=>Math.min(W*.27,230), santaY=()=>(W>H?195:150)+Math.sin(time*2)*7;
+const COLORS=['#d42c3a','#2f9e5b','#3b7de0','#e0a020','#a44fd0'];
+const WALLS=['#7a3b3b','#3f5a78','#6b5a3a','#4a6650','#6a4668'];
+
+function house(x){
+  const level=Math.min(count/45,1), w=rnd(135,185), top=rnd(470-level*60,560);
+  // De första husen är alltid snälla, sedan dyker hus utan julstämning upp.
+  const naughty=count>7&&Math.random()<.12+level*.14&&!houses.at(-1)?.naughty;
+  const cw=62-level*20, move=count>18&&!naughty&&Math.random()<level*.45;
+  houses.push({x,w,top,naughty,cw,ch:rnd(38,60),cx:rnd(.28,.72)*w,move,phase:rnd(0,TAU),
+    wall:pick(WALLS),lit:[Math.random()<.8,Math.random()<.8],done:false,missed:false,puff:0,glow:0});
+  count++;
+  nextX=x+w+rnd(38,95-level*30);
+}
+function fill(){ if(!houses.length) nextX=W*.15; while(nextX<W+250) house(nextX); }
+const chimX=h=>h.x+h.cx+(h.move?Math.sin(time*1.8+h.phase)*h.w*.2:0);
+const chimTop=h=>h.top-46-h.ch;
+
+function start(){
+  houses=[];gifts=[];parts=[];texts=[];count=0;score=0;lives=3;combo=0;time=0;dist=0;cool=0;shake=0;
+  speed=125; nextX=W*.75; fill();
+  state='play'; $('ov').classList.add('hidden'); hud(); initAudio(); music(true);
+}
+function drop(){
+  if(state!=='play'||cool>0) return;
+  cool=.24;
+  gifts.push({x:santaX()-6,y:santaY()+24,vy:60,rot:0,color:pick(COLORS)});
+  tone(520,.08,'triangle',.12,300);
+}
+function hud(){
+  $('score').textContent=score;
+  $('lives').textContent='❤️'.repeat(Math.max(0,lives))||'💔';
+  $('combo').textContent='x'+mult(); $('combo').style.opacity=mult()>1?1:0;
+}
+const mult=()=>Math.min(5,1+Math.floor(combo/4));
+function say(x,y,t,c='#fff'){ texts.push({x,y,t,c,life:1}); }
+function burst(x,y,colors,n=16){
+  for(let i=0;i<n;i++) parts.push({x,y,vx:rnd(-130,130),vy:rnd(-260,-60),r:rnd(2,5),c:pick(colors),life:rnd(.5,1)});
+}
+function hurt(x,y,t){
+  lives--; combo=0; shake=reduced?0:.35; say(x,y,t,'#ff9a9a');
+  tone(170,.28,'sawtooth',.09,70); navigator.vibrate?.(60); hud();
+  if(lives<=0) over();
+}
+function hit(h,g,cx){
+  h.done=true; g.dead=true;
+  const y=chimTop(h);
+  if(h.naughty){ burst(cx,y,['#333','#555','#222'],14); return hurt(cx,y-22,'Kol!'); }
+  const perfect=Math.abs(g.x-cx)<h.cw*.17;
+  combo++;
+  const p=(perfect?2:1)*mult();
+  score+=p; h.glow=1; h.lit=[true,true];
+  burst(cx,y,perfect?['#ffd65c','#fff3c0','#ffb52e']:COLORS,perfect?26:16);
+  say(cx,y-22,(perfect?'Mitt i! +':'+')+p,perfect?'#ffd65c':'#fff');
+  const n=[523,587,659,784,880][Math.min(4,combo%5)];
+  tone(n,.16,'sine',.16); tone(n*1.5,.2,'sine',.1,0,.07); if(perfect) tone(n*2,.3,'sine',.09,0,.14);
+  if(combo%20===0&&lives<3){ lives++; say(santaX(),santaY()-60,'+❤️'); }
+  hud();
+}
+function over(){
+  state='over'; music(false);
+  const rec=score>best; if(rec){best=score;store.set('tomtenBest',best);}
+  tone(392,.2,'triangle',.13);tone(330,.2,'triangle',.13,0,.2);tone(262,.5,'triangle',.13,0,.4);
+  // Kort paus så att ett sista tryck i farten inte startar om direkt.
+  setTimeout(()=>{ if(state==='over') panel(`<div class="big">${score}</div><div class="sub">${rec?'<span class="rec">Nytt rekord!</span>':'Rekord '+best}</div>`,'Igen',start); },650);
+}
+function panel(html,label,fn){
+  const o=$('ov');
+  o.innerHTML=html+`<button class="play">${label}</button><a class="back" href="/">← Alla spel</a>`;
+  o.querySelector('.play').onclick=fn; o.classList.remove('hidden');
+}
+function pause(){
+  if(state!=='play') return;
+  state='pause'; music(false);
+  panel('<h1>Paus</h1><div class="sub"></div>','Fortsätt',resume);
+}
+function resume(){ state='play'; $('ov').classList.add('hidden'); last=performance.now(); initAudio(); music(true); }
+
+function update(dt){
+  time+=dt;
+  if(state==='play'){ speed=Math.min(330,speed+dt*2.1); cool-=dt; }
+  const v=state==='play'?speed:state==='menu'?45:0;
+  dist+=v*dt;
+  for(const h of houses){ h.x-=v*dt; h.glow=Math.max(0,h.glow-dt*1.2); }
+  nextX-=v*dt;
+  while(houses.length&&houses[0].x+houses[0].w<-60) houses.shift();
+  fill();
+
+  for(const g of gifts){
+    if(g.dead) continue;
+    const prev=g.y;
+    g.vy+=G*dt; g.y+=g.vy*dt; g.rot+=dt*2.5;
+    for(const h of houses){
+      if(h.done) continue;
+      const cx=chimX(h), y=chimTop(h);
+      if(prev<=y+4&&g.y>=y-2&&Math.abs(g.x-cx)<h.cw/2+5){ hit(h,g,cx); break; }
+    }
+    if(g.dead) continue;
+    const under=houses.find(h=>g.x>h.x-8&&g.x<h.x+h.w+8);
+    const floor=under?under.top-roof(under,g.x):H-42;
+    if(g.y>=floor){ g.dead=true; burst(g.x,floor,['#fff','#dfe9ff',g.color],12); if(state==='play') hurt(g.x,floor-18,'Miss!'); }
+  }
+  gifts=gifts.filter(g=>!g.dead);
+
+  if(state==='play') for(const h of houses){
+    // Ett snällt hus som passerat utan paket bryter kombon men kostar inget liv.
+    if(!h.done&&!h.missed&&!h.naughty&&h.x+h.w<santaX()-90){ h.missed=true; if(combo){combo=0;hud();} }
+  }
+  for(const p of parts){ p.vy+=520*dt; p.x+=(p.vx-v)*dt; p.y+=p.vy*dt; p.life-=dt; }
+  parts=parts.filter(p=>p.life>0);
+  for(const t of texts){ t.y-=42*dt; t.x-=v*.4*dt; t.life-=dt*.95; }
+  texts=texts.filter(t=>t.life>0);
+  shake=Math.max(0,shake-dt);
+}
+/** Takets höjd över väggen vid x (sadeltak, 60 högt i mitten). */
+const roof=(h,x)=>Math.max(0,60*(1-Math.abs(x-h.x-h.w/2)/(h.w/2+10)));
+
+/* ---------- Ritning ---------- */
+const stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*.6,r:rnd(.6,1.9),p:rnd(0,TAU)}));
+const flakes=Array.from({length:reduced?25:70},()=>({x:Math.random(),y:Math.random(),r:rnd(1,3.2),s:rnd(28,75)}));
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function hills(base,amp,len,par,col){
+  ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(0,H);
+  for(let x=0;x<=W+20;x+=20){ const q=(x+dist*par)/len; ctx.lineTo(x,base-Math.sin(q)*amp-Math.sin(q*2.3+1)*amp*.4); }
+  ctx.lineTo(W+20,H); ctx.fill();
+}
+function trees(base,gap,par,col){
+  ctx.fillStyle=col;
+  const off=dist*par, first=Math.floor(off/gap)-1;
+  for(let i=first;i*gap-off<W+60;i++){
+    const r=Math.abs(Math.sin(i*127.1)*43758.5)%1, x=i*gap-off+r*30, s=34+r*40;
+    ctx.beginPath(); ctx.moveTo(x,base-s*1.7); ctx.lineTo(x+s*.45,base); ctx.lineTo(x-s*.45,base); ctx.fill();
+  }
+}
+function drawHouse(h){
+  const {x,w,top}=h, cx=chimX(h), cy=chimTop(h), n=h.naughty;
+  // Skorsten
+  ctx.fillStyle=n?'#33343d':'#a8493f'; ctx.fillRect(cx-h.cw/2,cy,h.cw,h.ch+50);
+  ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.lineWidth=2; ctx.beginPath();
+  for(let y=cy+22;y<cy+h.ch+40;y+=13){ ctx.moveTo(cx-h.cw/2,y); ctx.lineTo(cx+h.cw/2,y); } ctx.stroke();
+  ctx.fillStyle='#17121c'; rr(cx-h.cw/2+3,cy-3,h.cw-6,9,4); ctx.fill();
+  ctx.fillStyle=n?'#4b4c57':'#fff'; rr(cx-h.cw/2-6,cy+4,h.cw+12,12,6); ctx.fill();
+  if(h.glow>0){ ctx.globalAlpha=h.glow; const g=ctx.createRadialGradient(cx,cy,4,cx,cy,75); g.addColorStop(0,'#ffe58a'); g.addColorStop(1,'rgba(255,229,138,0)');
+    ctx.fillStyle=g; ctx.fillRect(cx-75,cy-75,150,150); ctx.globalAlpha=1; }
+  // Rök varnar för hus där brasan brinner
+  if(n) for(let i=0;i<4;i++){ const q=(time*.55+i/4)%1; ctx.globalAlpha=(1-q)*.55; ctx.fillStyle='#9a9ba6';
+    ctx.beginPath(); ctx.arc(cx+Math.sin(q*5+i)*9,cy-6-q*72,7+q*13,0,TAU); ctx.fill(); ctx.globalAlpha=1; }
+  // Vägg, tak och snö
+  ctx.fillStyle=n?'#2b2c36':h.wall; ctx.fillRect(x+6,top-2,w-12,H-top);
+  ctx.fillStyle=n?'#1d1e26':'#2a2233'; ctx.beginPath(); ctx.moveTo(x-10,top); ctx.lineTo(x+w/2,top-60); ctx.lineTo(x+w+10,top); ctx.fill();
+  ctx.strokeStyle=n?'#6d6f7c':'#fff'; ctx.lineWidth=11; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(x-8,top); ctx.lineTo(x+w/2,top-58); ctx.lineTo(x+w+8,top); ctx.stroke();
+  // Fönster
+  [x+w*.27,x+w*.73].forEach((wx,i)=>{
+    const on=!n&&h.lit[i]; ctx.fillStyle=on?'#ffd977':'#1a2140'; rr(wx-15,top+24,30,34,4); ctx.fill();
+    ctx.strokeStyle=n?'#4b4c57':'#fff'; ctx.lineWidth=3; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx,top+24); ctx.lineTo(wx,top+58); ctx.moveTo(wx-15,top+41); ctx.lineTo(wx+15,top+41); ctx.stroke();
+  });
+  // Ljusslinga
+  if(!n) for(let i=0;i<=8;i++){ const q=i/8; ctx.fillStyle=COLORS[(i+(time*2|0))%5];
+    ctx.beginPath(); ctx.arc(x+8+q*(w-16),top+9+Math.sin(q*Math.PI*4)**2*5,3.2,0,TAU); ctx.fill(); }
+}
+function drawGift(g){
+  ctx.save(); ctx.translate(g.x,g.y); ctx.rotate(Math.sin(g.rot)*.35);
+  ctx.fillStyle=g.color; rr(-12,-11,24,22,4); ctx.fill();
+  ctx.fillStyle='#ffe9a8'; ctx.fillRect(-2.5,-11,5,22); ctx.fillRect(-12,-2.5,24,5);
+  ctx.strokeStyle='#ffe9a8'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(-5,-15,5,3.5,.5,0,TAU); ctx.ellipse(5,-15,5,3.5,-.5,0,TAU); ctx.stroke();
+  ctx.restore();
+}
+function deer(x,y,ph,red){
+  ctx.save(); ctx.translate(x,y+Math.sin(time*7+ph)*3);
+  ctx.strokeStyle='#6d4527'; ctx.lineWidth=4; ctx.lineCap='round';
+  const s=Math.sin(time*9+ph)*8;
+  ctx.beginPath(); ctx.moveTo(-11,8); ctx.lineTo(-15-s,22); ctx.moveTo(-7,8); ctx.lineTo(-7+s,23); ctx.moveTo(9,8); ctx.lineTo(9-s,23); ctx.moveTo(13,8); ctx.lineTo(18+s,21); ctx.stroke();
+  ctx.fillStyle='#8a5a34'; ctx.beginPath(); ctx.ellipse(0,3,18,10,0,0,TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(8,2); ctx.lineTo(17,-17); ctx.lineTo(24,-12); ctx.lineTo(17,8); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(25,-15,10,6.5,.25,0,TAU); ctx.fill();
+  ctx.strokeStyle='#e3c79b'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(20,-20); ctx.lineTo(15,-34); ctx.moveTo(17,-28); ctx.lineTo(9,-31); ctx.moveTo(23,-20); ctx.lineTo(25,-34); ctx.moveTo(24,-28); ctx.lineTo(31,-33); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(-18,0,4,0,TAU); ctx.fill();
+  ctx.fillStyle='#1b1220'; ctx.beginPath(); ctx.arc(26,-17,1.7,0,TAU); ctx.fill();
+  if(red){ ctx.shadowColor='#ff3a3a'; ctx.shadowBlur=16*scale; } ctx.fillStyle=red?'#ff4040':'#2a1a14';
+  ctx.beginPath(); ctx.arc(34,-13,red?4.5:3,0,TAU); ctx.fill();
+  ctx.restore();
+}
+function santa(){
+  const x=santaX(), y=santaY();
+  ctx.strokeStyle='#d9b25a'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x+30,y); ctx.quadraticCurveTo(x+70,y+12,x+142,y-2); ctx.stroke();
+  deer(x+86,y,0,false); deer(x+142,y-6,1.6,true);
+  // Säck
+  ctx.fillStyle='#8a6038'; ctx.beginPath(); ctx.ellipse(x-27,y-14,20,23,-.2,0,TAU); ctx.fill();
+  ctx.fillStyle='#2f9e5b'; rr(x-38,y-43,14,14,3); ctx.fill(); ctx.fillStyle='#3b7de0'; rr(x-24,y-45,13,15,3); ctx.fill();
+  // Tomte
+  ctx.fillStyle='#d42c3a'; ctx.beginPath(); ctx.ellipse(x+4,y-10,17,20,0,0,TAU); ctx.fill();
+  ctx.strokeStyle='#d42c3a'; ctx.lineWidth=9; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x+10,y-16); ctx.lineTo(x+28,y-6); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x+30,y-5,5,0,TAU); ctx.fill();
+  ctx.fillStyle='#ffd3b0'; ctx.beginPath(); ctx.arc(x+7,y-36,12,0,TAU); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(x+10,y-26,12,11,0,0,TAU); ctx.fill();
+  ctx.fillStyle='#ff9c86'; ctx.beginPath(); ctx.arc(x+18,y-35,3.4,0,TAU); ctx.fill();
+  ctx.fillStyle='#1b1220'; ctx.beginPath(); ctx.arc(x+13,y-40,1.8,0,TAU); ctx.fill();
+  const sway=Math.sin(time*3)*3;
+  ctx.fillStyle='#d42c3a'; ctx.beginPath(); ctx.moveTo(x-6,y-44); ctx.quadraticCurveTo(x+2,y-68,x-20,y-60+sway); ctx.quadraticCurveTo(x+16,y-74,x+20,y-45); ctx.fill();
+  ctx.fillStyle='#fff'; rr(x-8,y-48,30,8,4); ctx.fill(); ctx.beginPath(); ctx.arc(x-21,y-59+sway,5.5,0,TAU); ctx.fill();
+  // Släde
+  ctx.fillStyle='#b3202c'; ctx.beginPath(); ctx.moveTo(x-50,y-20); ctx.quadraticCurveTo(x-46,y+16,x-26,y+17); ctx.lineTo(x+20,y+17); ctx.quadraticCurveTo(x+38,y+14,x+38,y-3);
+  ctx.quadraticCurveTo(x+10,y+4,x-18,y-3); ctx.quadraticCurveTo(x-40,y-6,x-50,y-20); ctx.fill();
+  ctx.strokeStyle='#ffd65c'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x-50,y-20); ctx.quadraticCurveTo(x-40,y-6,x-18,y-3); ctx.quadraticCurveTo(x+10,y+4,x+38,y-3); ctx.stroke();
+  ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x-48,y+27); ctx.lineTo(x+30,y+27); ctx.quadraticCurveTo(x+50,y+26,x+48,y+10); ctx.moveTo(x-28,y+17); ctx.lineTo(x-30,y+27); ctx.moveTo(x+16,y+17); ctx.lineTo(x+18,y+27); ctx.stroke();
+}
+function draw(){
+  ctx.setTransform(scale,0,0,scale,0,0);
+  const sky=ctx.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#0b1437'); sky.addColorStop(.6,'#2a3f86'); sky.addColorStop(1,'#6b7fc4');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+  if(shake>0) ctx.translate(Math.sin(time*90)*shake*14,Math.cos(time*77)*shake*10);
+  ctx.fillStyle='#fff';
+  for(const s of stars){ ctx.globalAlpha=.45+.45*Math.sin(time*1.5+s.p); ctx.beginPath(); ctx.arc(s.x*W,s.y*H,s.r,0,TAU); ctx.fill(); }
+  ctx.globalAlpha=1;
+  const mx=W*.8,my=265; const mg=ctx.createRadialGradient(mx,my,20,mx,my,110); mg.addColorStop(0,'rgba(255,246,210,.45)'); mg.addColorStop(1,'rgba(255,246,210,0)');
+  ctx.fillStyle=mg; ctx.fillRect(mx-110,my-110,220,220); ctx.fillStyle='#fff6d2'; ctx.beginPath(); ctx.arc(mx,my,34,0,TAU); ctx.fill();
+  ctx.fillStyle='rgba(214,200,150,.5)'; ctx.beginPath(); ctx.arc(mx-10,my-8,7,0,TAU); ctx.arc(mx+12,my+10,5,0,TAU); ctx.fill();
+  hills(470,34,170,.12,'#3f55a0'); trees(520,62,.25,'#2c3f80'); hills(545,20,120,.38,'#c9d6f7');
+  for(const h of houses) drawHouse(h);
+  ctx.fillStyle='#f4f8ff'; ctx.fillRect(-20,H-42,W+40,70);
+  ctx.fillStyle='#d5e0f8'; ctx.fillRect(-20,H-14,W+40,40);
+  for(const g of gifts) drawGift(g);
+  if(state!=='menu') santa();
+  for(const p of parts){ ctx.globalAlpha=Math.min(1,p.life*2); ctx.fillStyle=p.c; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,TAU); ctx.fill(); }
+  ctx.globalAlpha=1; ctx.textAlign='center'; ctx.font='900 23px system-ui,sans-serif'; ctx.lineJoin='round';
+  for(const t of texts){ ctx.globalAlpha=Math.min(1,t.life*2); ctx.strokeStyle='rgba(8,14,40,.75)'; ctx.lineWidth=5;
+    const x=Math.max(58,Math.min(W-58,t.x)); ctx.strokeText(t.t,x,t.y); ctx.fillStyle=t.c; ctx.fillText(t.t,x,t.y); }
+  ctx.globalAlpha=.85; ctx.fillStyle='#fff';
+  for(const f of flakes){ const y=(f.y*H+time*f.s)%H, x=(((f.x*W+Math.sin(time+f.r*9)*14-dist*.3*f.r/3)%W)+W)%W; ctx.beginPath(); ctx.arc(x,y,f.r,0,TAU); ctx.fill(); }
+  ctx.globalAlpha=1;
+}
+
+/* ---------- Ljud ---------- */
+let ac=null, master=null, muted=store.get('tomtenMute')==='1', timer=0, step=0, noteAt=0;
+function initAudio(){
+  try{ if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=muted?0:.5; master.connect(ac.destination); }
+    if(ac.state!=='running') ac.resume(); }catch{}
+}
+function tone(f,len,type='sine',vol=.1,to=0,delay=0){
+  if(!ac||muted) return;
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+len); o.connect(g).connect(master); o.start(t); o.stop(t+len+.02);
+}
+// Jingle Bells (fri från upphovsrätt): [halvtoner från C5, längd i åttondelar]
+const TUNE=[[4,2],[4,2],[4,4],[4,2],[4,2],[4,4],[4,2],[7,2],[0,3],[2,1],[4,8],[5,2],[5,2],[5,3],[5,1],[5,2],[4,2],[4,2],[4,1],[4,1],[4,2],[2,2],[2,2],[4,2],[2,4],[7,4]];
+function music(on){
+  clearInterval(timer); timer=0;
+  if(!on||!ac) return;
+  noteAt=ac.currentTime+.15;
+  timer=setInterval(()=>{
+    if(noteAt<ac.currentTime) noteAt=ac.currentTime+.05;
+    while(noteAt<ac.currentTime+.25){
+      const [n,l]=TUNE[step++%TUNE.length], len=l*.15, f=523.25*2**(n/12), d=noteAt-ac.currentTime;
+      tone(f,Math.min(.6,len+.15),'sine',.05,0,d); tone(f*3,.12,'sine',.012,0,d); if(l>1) tone(f/4,.3,'triangle',.035,0,d);
+      noteAt+=len;
+    }
+  },80);
+}
+function setMute(m){ muted=m; store.set('tomtenMute',m?'1':'0'); $('mute').textContent=m?'🔇':'🔊'; if(master) master.gain.value=m?0:.5; }
+
+/* ---------- Styrning ---------- */
+addEventListener('pointerdown',e=>{ if(e.isPrimary&&!e.target.closest('button,a')) drop(); });
+addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  if(e.code==='Space'&&state==='play'){ e.preventDefault(); document.activeElement?.blur?.(); drop(); }
+  else if(e.code==='Escape'||e.code==='KeyP') state==='pause'?resume():pause();
+  else if(e.code==='KeyM') setMute(!muted);
+});
+addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
+$('mute').onclick=()=>setMute(!muted); $('pause').onclick=()=>state==='pause'?resume():pause();
+addEventListener('resize',resize);
+
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.04,Math.max(0,(t-last)/1000)); last=t;
+  if(state!=='pause') update(dt);
+  draw(); requestAnimationFrame(frame);
+}
+resize(); setMute(muted); hud();
+panel(`<h1>Tomtens natt</h1><div class="sub">Tryck för att släppa paket.<br>Undvik skorstenar som ryker.${best?`<br><span class="rec">Rekord ${best}</span>`:''}</div>`,'Spela',start);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
