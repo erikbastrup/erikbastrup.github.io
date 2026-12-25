@@ -24,8 +24,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font-family:inherit}
 button.icon{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.18);
   background:rgba(8,14,40,.55);color:#fff;font-size:17px;cursor:pointer}
-.overlay{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  text-align:center;padding:24px;transition:opacity .25s;background:linear-gradient(rgba(8,14,40,.35),rgba(8,14,40,.8))}
+.overlay{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+  overflow:auto;touch-action:pan-y;text-align:center;padding:24px;transition:opacity .25s;background:linear-gradient(rgba(8,14,40,.35),rgba(8,14,40,.8))}
 .overlay.hidden{opacity:0;pointer-events:none;visibility:hidden}
 h1{font-size:50px;font-weight:900;letter-spacing:-1.5px;line-height:1.05;text-shadow:0 4px 0 #b3202c,0 10px 30px rgba(0,0,0,.5)}
 .sub{opacity:.85;margin:12px 0 28px;font-size:18px}
@@ -34,7 +34,18 @@ h1{font-size:50px;font-weight:900;letter-spacing:-1.5px;line-height:1.05;text-sh
 .play{font-size:21px;font-weight:900;padding:16px 52px;border-radius:999px;border:0;cursor:pointer;color:#fff;
   background:#d42c3a;box-shadow:0 6px 0 #8f1722,0 14px 34px rgba(0,0,0,.4)}
 .play:active{transform:translateY(4px);box-shadow:0 2px 0 #8f1722}
-.back{margin-top:30px;color:#fff;opacity:.7;text-decoration:none;font-size:15px;padding:10px}
+.board{width:100%;max-width:310px;margin-bottom:22px;font-size:17px;font-variant-numeric:tabular-nums}
+.board:empty{display:none}
+.row{display:flex;gap:10px;padding:6px 14px;border-radius:10px;text-align:left}
+.row.me{background:rgba(255,214,92,.2);color:#ffd65c;font-weight:800}
+.row i{font-style:normal;opacity:.65;width:26px}.row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name{display:flex;gap:8px;margin-bottom:24px}
+.name input{width:180px;font-family:inherit;font-size:17px;font-weight:700;padding:11px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.3);
+  background:rgba(8,14,40,.6);color:#fff;-webkit-user-select:text;user-select:text}
+.name button,.link{font-size:16px;font-weight:800;color:#fff;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.14);
+  border-radius:999px;padding:11px 18px;cursor:pointer}
+.link{margin-top:26px}
+.back{margin-top:22px;color:#fff;opacity:.7;text-decoration:none;font-size:15px;padding:10px}
 </style>
 </head>
 <body>
@@ -131,7 +142,8 @@ function over(){
   const rec=score>best; if(rec){best=score;store.set('tomtenBest',best);}
   tone(392,.2,'triangle',.13);tone(330,.2,'triangle',.13,0,.2);tone(262,.5,'triangle',.13,0,.4);
   // Kort paus så att ett sista tryck i farten inte startar om direkt.
-  setTimeout(()=>{ if(state==='over') panel(`<div class="big">${score}</div><div class="sub">${rec?'<span class="rec">Nytt rekord!</span>':'Rekord '+best}</div>`,'Igen',start); },650);
+  setTimeout(()=>{ if(state==='over') panel(`<div class="big">${score}</div><div class="sub">${rec?'<span class="rec">Nytt rekord!</span>':'Rekord '+best}</div><div class="board">Hämtar…</div>${myName()||!best?'':NAME}`,'Igen',start);
+    if($('ov').querySelector('.name')) nameForm(5); board(5); },650);
 }
 function panel(html,label,fn){
   const o=$('ov');
@@ -183,6 +195,48 @@ function update(dt){
 }
 /** Takets höjd över väggen vid x (sadeltak, 60 högt i mitten). */
 const roof=(h,x)=>Math.max(0,60*(1-Math.abs(x-h.x-h.w/2)/(h.w/2+10)));
+
+/* ---------- Topplista (samma server som Borgen TD, där spelet är en egen "bana") ---------- */
+const API='https://spel.bastrup.se', LIST={map:'tomten',diff:'normal'};
+const myId=(()=>{ let i=store.get('tomtenId'); if(!i){ i=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>(b%36).toString(36)).join(''); store.set('tomtenId',i); } return i; })();
+const myName=()=>store.get('tomtenName')||'';
+/** Skickar rekordet om man har ett namn, annars hämtas bara listan. */
+async function sync(){
+  const send=myName()&&best>0;
+  const r=await fetch(send?API+'/scores':`${API}/top?map=${LIST.map}&diff=${LIST.diff}&id=${myId}`,send?{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({id:myId,name:myName(),list:[{...LIST,wave:Math.min(best,5000),cur:true}]})}:{});
+  if(!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function board(n){
+  const el=$('ov').querySelector('.board');
+  const row=v=>{ const d=document.createElement('div'); d.className='row'+(v.me?' me':'');
+    for(const [tag,t] of [['i',v.r],['span',v.n],['b',v.w]]) d.appendChild(document.createElement(tag)).textContent=t; return d; };
+  let rows;
+  try{
+    const l=await sync(), top=l.top.slice(0,n);
+    if(l.me&&l.me.r>n) top.push({...l.me,me:true});
+    rows=top.length?top.map(row):['Ingen på listan än'];
+  }catch{ rows=['Topplistan går inte att nå']; }
+  el.replaceChildren(...rows); // en ruta som redan stängts ritas bara om utanför sidan
+}
+function nameForm(n){
+  const f=$('ov').querySelector('.name'), i=f.querySelector('input');
+  i.value=myName()||store.get('borgenName')||'';
+  f.onsubmit=e=>{ e.preventDefault(); const v=i.value.replace(/[<>]/g,'').trim().slice(0,16); if(!v) return i.focus();
+    store.set('tomtenName',v); i.blur(); if(n===5) f.remove(); board(n); };
+}
+const NAME='<form class="name"><input maxlength="16" placeholder="Ditt namn" aria-label="Ditt namn" autocomplete="off"><button>Spara</button></form>';
+function menu(){
+  state='menu';
+  panel(`<h1>Tomtens natt</h1><div class="sub">Tryck för att släppa paket.<br>Undvik skorstenar som ryker.${best?`<br><span class="rec">Rekord ${best}</span>`:''}</div>`,'Spela',start);
+  const b=document.createElement('button'); b.className='link'; b.textContent='🏆 Topplista'; b.onclick=showBoard;
+  $('ov').querySelector('.play').after(b);
+}
+function showBoard(){
+  panel('<div class="sub rec">🏆 Topplista</div><div class="board">Hämtar…</div>'+NAME,'Klar',menu);
+  nameForm(10); board(10);
+}
 
 /* ---------- Ritning ---------- */
 const stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*.6,r:rnd(.6,1.9),p:rnd(0,TAU)}));
@@ -333,7 +387,7 @@ function setMute(m){ muted=m; store.set('tomtenMute',m?'1':'0'); $('mute').textC
 /* ---------- Styrning ---------- */
 addEventListener('pointerdown',e=>{ if(e.isPrimary&&!e.target.closest('button,a')) drop(); });
 addEventListener('keydown',e=>{
-  if(e.repeat) return;
+  if(e.repeat||e.target.closest?.('input')) return;
   if(e.code==='Space'&&state==='play'){ e.preventDefault(); document.activeElement?.blur?.(); drop(); }
   else if(e.code==='Escape'||e.code==='KeyP') state==='pause'?resume():pause();
   else if(e.code==='KeyM') setMute(!muted);
@@ -350,7 +404,7 @@ function frame(t){
   draw(); requestAnimationFrame(frame);
 }
 resize(); setMute(muted); hud();
-panel(`<h1>Tomtens natt</h1><div class="sub">Tryck för att släppa paket.<br>Undvik skorstenar som ryker.${best?`<br><span class="rec">Rekord ${best}</span>`:''}</div>`,'Spela',start);
+menu();
 requestAnimationFrame(frame);
 </script>
 </body>
