@@ -233,7 +233,7 @@ function choose(){
     b.onclick=()=>take(o); c.append(b); }
   panel('pick',el('<h2>Välj en förstärkning</h2>'),c);
 }
-function menu(){ G.state='menu'; const top=el(`<div><h1>Towerhome</h1><div class="sub">Bygg din stuga en våning högre för varje våg.${best?`<br>Rekord: våg ${best}`:''}</div></div>`), bot=el('<div><button class="play">Spela</button><a class="back" href="/">Till Spelhörnan</a></div>'); bot.querySelector('button').onclick=begin; panel('menu',top,bot); }
+function menu(){ G.state='menu'; const top=el(`<div><h1>Towern</h1><div class="sub">Bygg din stuga en våning högre för varje våg.${best?`<br>Rekord: våg ${best}`:''}</div></div>`), bot=el('<div><button class="play">Spela</button><a class="back" href="/">Till Spelhörnan</a></div>'); bot.querySelector('button').onclick=begin; panel('menu',top,bot); }
 function begin(){ audio(); reset(); G.wait=.8; ov.classList.add('off'); }
 function gameOver(){ G.state='done'; const w=G.wave-1, top=el(`<div><h1>Huset föll</h1><div class="sub">Du klarade ${w} ${w===1?'våg':'vågor'}.<br>Rekord: ${best}</div></div>`), bot=el('<div><button class="play">Spela igen</button><a class="back" href="/">Till Spelhörnan</a></div>'); bot.querySelector('button').onclick=begin; panel('menu',top,bot); }
 $('speed').onclick=()=>{ speed=speed===1?2:1; $('speed').textContent=speed+'×'; };
