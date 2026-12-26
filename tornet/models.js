@@ -180,6 +180,32 @@ FL.bell=(k,l)=>{
   for(let i=0;i<4;i++){ const a=(i+.5)*Math.PI/2, x=Math.sin(a)*1.02, z=Math.cos(a)*1.02; k.add(cyl(.2,.32,.4,16),GOLD,x,1.52,z,{j:0}); k.add(cyl(.32,.54,.42,16),GOLD,x,1.12,z,{j:0}); k.add(torus(.53,.07,18),'#c98a2c',x,.92,z,{r:[Math.PI/2,0,0],j:0}); k.add(ball(.13,8),'#7a5320',x,.84,z); k.add(ball(.18,8),GOLD,x,1.74,z); }
   k.ring(8,2.05,1.6,ball(.13,8),WIN,{g:2.4},Math.PI/8); trim(k,l,2.12);
 };
+FL.garden=(k,l)=>{
+  k.add(cyl(1.7,1.8,FH,24),'#6fae7a',0,FH/2,0); k.add(cyl(2.3,2.15,.26,24),'#f1ead8',0,.13,0); k.add(cyl(2.2,1.9,.24,24),'#f1ead8',0,2.06,0);
+  k.ring(8,1.72,1.1,box(1.12,1.45,.1,0),'#b9ff9a',{g:1.15}); for(const y of [.62,1.1,1.6]) k.ring(8,1.79,y,box(1.2,.06,.1,0),'#fbf6e8'); k.ring(16,1.8,1.1,box(.08,1.6,.12,0),'#fbf6e8',{},Math.PI/16);
+  for(let i=0;i<34;i++){ const a=rnd(0,TAU); k.add(ball(rnd(.15,.32),7),pickC(['#3f8f52','#58a85e','#7cc06a']),Math.sin(a)*2.12,rnd(.25,.5),Math.cos(a)*2.12); }
+  for(let i=0;i<14;i++){ const a=i/14*TAU, n=2+Math.random()*4|0; for(let j=0;j<n;j++) k.add(ball(.13,6),j===n-1?pickC(['#ff7fb0','#ffd35c','#c78bff']):'#4c9a58',Math.sin(a)*2.12,1.95-j*.2,Math.cos(a)*2.12); }
+  for(let i=0;i<12;i++){ const a=rnd(0,TAU); k.add(ball(.13,7),pickC(['#ff7fb0','#ffd35c','#ffffff']),Math.sin(a)*2.36,rnd(.45,.62),Math.cos(a)*2.36); }
+  trim(k,l,2.15);
+};
+FL.star=(k,l)=>{
+  k.add(cyl(1.75,1.85,FH,24),'#2f3f80',0,FH/2,0); k.add(cyl(2.25,2.05,.24,24),'#c9a45c',0,.12,0); k.add(cyl(2.2,1.9,.24,24),'#c9a45c',0,2.08,0);
+  for(let i=0;i<34;i++){ const a=rnd(0,TAU), y=rnd(.45,1.8); k.add(new T.OctahedronGeometry(rnd(.05,.12)),pickC(['#fff0b0','#bfe3ff']),Math.sin(a)*1.85,y,Math.cos(a)*1.85,{g:2}); }
+  for(let i=0;i<3;i++){ const a=i/3*TAU, S=Math.sin(a), C=Math.cos(a), at=(r,y,g,c,o={})=>k.add(g,c,S*r,y,C*r,{...o,r:[Math.PI/2-.3,a,0]});
+    k.add(cyl(.56,.56,.2,20),'#c9a45c',S*1.8,1.1,C*1.8,{r:[Math.PI/2,a,0]}); at(2.2,1.2,cyl(.27,.22,1,14),'#e8d9b8'); at(2.72,1.36,cyl(.36,.29,.55,14),GOLD); at(2.99,1.45,cyl(.29,.29,.06,14),'#a8e6ff',{g:2.2}); }
+  k.ring(6,2.1,1.72,ball(.11,8),'#fff0b0',{g:2.2},Math.PI/6); trim(k,l,2.12);
+};
+FL.mill=(k,l)=>{
+  k.add(cyl(1.75,1.95,FH,8),'#f3e6cc',0,FH/2,0,{r:[0,Math.PI/8,0]}); k.add(cyl(2.3,2.15,.2,8),WOOD,0,.1,0,{r:[0,Math.PI/8,0]}); k.add(cyl(2.15,1.85,.22,8),WOOD,0,2.1,0,{r:[0,Math.PI/8,0]});
+  k.ring(8,1.83,FH/2,box(.17,FH-.2,.17),WOOD,{},Math.PI/8); k.ring(4,1.73,1.1,box(.55,.7,.12,0),WIN,{g:1.8},Math.PI/4); k.ring(4,1.78,1.1,box(.06,.75,.12,0),WOOD,{},Math.PI/4);
+  k.ring(16,2.12,.4,box(.07,.5,.07,0),WOOD); k.ring(8,2.05,.64,box(1.68,.08,.1),'#8a5230'); for(const s of [0,Math.PI]) k.add(cyl(.2,.26,.9,12),DARK,0,1.2,Math.cos(s)*2.05,{r:[Math.PI/2,0,0]});
+  trim(k,l,2.15);
+};
+function sails(){
+  const k=new Kit(); k.add(ball(.24,10),GOLD,0,0,.1);
+  for(let i=0;i<4;i++){ const a=i*Math.PI/2, S=Math.sin(a), C=Math.cos(a), at=(x,y,g,c,z)=>k.add(g,c,x*C+y*S,-x*S+y*C,z,{r:[0,0,-a]}); at(0,1.05,box(.1,2.1,.1,0),WOOD,0); at(.27,1.25,box(.46,1.55,.04,0),['#f6efe0','#e8705a'][i%2],-.02); for(const y of [.55,.95,1.35,1.75]) at(.27,y,box(.5,.05,.07,0),WOOD,.01); }
+  return k.build();
+}
 /** Draken som flyger runt pagoden. Vingarna är egna delar så att de kan slå. */
 export function dragon(){
   const g=new T.Group(), k=new Kit(), R='#d8483c', Y='#ffcf7a';
@@ -191,6 +217,7 @@ export function dragon(){
 }
 export function floorModel(type,l){
   const k=new Kit(); FL[type](k,l); const g=k.build();
+  if(type==='mill') g.sails=[1,-1].map(d=>{ const s=sails(); s.position.set(0,1.2,d*2.55); if(d<0) s.rotation.y=Math.PI; g.add(s); return s; });
   if(type==='magic'){ // svävande kristaller
     const c=new Kit(), n=Math.min(2+l,7); c.ring(n,2.75,1.15,new T.OctahedronGeometry(.23),'#7fe9ff',{s:[1,1.9,1],g:1.7});
     g.spin=c.build(); g.add(g.spin);
