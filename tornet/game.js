@@ -1,6 +1,6 @@
 import * as T from './three.min.js';
-import {cottage,cottageRoof,spire,floorModel,imp,troll,FH,rnd,TAU,solid,glow} from './models.js';
-import {makeWorld,pathAt,PATHS,SPAWN,WALL} from './world.js';
+import {cottage,cottageRoof,spire,floorModel,imp,troll,FH,rnd,TAU,solid,glow} from './models.js?v=2';
+import {makeWorld,pathAt,PATHS,SPAWN,WALL} from './world.js?v=2';
 
 const $=id=>document.getElementById(id), cl=(x,a,b)=>Math.max(a,Math.min(b,x)), pick=a=>a[Math.random()*a.length|0];
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
