@@ -1,33 +1,42 @@
 import * as T from './three.min.js';
-import {cottage,cottageRoof,spire,floorModel,imp,troll,FH,rnd,TAU,solid,glow} from './models.js?v=2';
-import {makeWorld,pathAt,PATHS,SPAWN,WALL} from './world.js?v=2';
+import {cottage,cottageRoof,spire,floorModel,imp,troll,crown,FH,rnd,TAU,solid,glow} from './models.js?v=3';
+import {makeWorld,pathAt,PATHS,SPAWN,WALL} from './world.js?v=3';
 
 const $=id=>document.getElementById(id), cl=(x,a,b)=>Math.max(a,Math.min(b,x)), pick=a=>a[Math.random()*a.length|0];
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- Speldata ---------- */
-const MAXF=10, POW=2.25; // två sammanslagna ska vara lite bättre än två var för sig
+const GOAL=20, MAXF=10, POW=2.25; // två sammanslagna ska vara lite bättre än två var för sig
 const lv=l=>Math.pow(POW,l-1);
 const TYPES={
   arrow:{name:'Jägarloft',desc:'Snabba pilar mot en fiende i taget.',skill:'Pilregn',cd:20,rate:.42,dmg:6,range:16},
   cannon:{name:'Kanondäck',desc:'Tunga smällar som träffar hela grupper.',skill:'Jättebomb',cd:26,rate:1.9,dmg:15,range:15},
   magic:{name:'Trollkarlstorn',desc:'Blixtar som hoppar mellan fiender.',skill:'Åskväder',cd:32,rate:1.25,dmg:9,range:13}
 };
-const FOE={imp:{hp:13,spd:2.4,dmg:3,s:.95,y:1.75},troll:{hp:75,spd:1.15,dmg:7,s:1,y:2.9},boss:{hp:190,spd:.85,dmg:11,s:1.75,y:5}};
-const foeHp=w=>1+.16*(w-1)+Math.pow(1.125,w-1)-1;
+const FOE={imp:{hp:13,spd:2.4,dmg:3,s:.95,y:1.75,gold:2},troll:{hp:75,spd:1.15,dmg:7,s:1,y:2.9,gold:6},boss:{hp:160,spd:.85,dmg:11,s:1.75,y:5,gold:35},king:{hp:600,spd:.7,dmg:16,s:2.5,y:7.4,gold:200}};
+const foeHp=w=>1+.16*(w-1)+Math.pow(1.115,w-1)-1+(w>GOAL?Math.pow(1.3,w-GOAL)-1:0); // efter målet blir det snabbt svårare
 function waveList(w){
   const l=[], n=Math.round(6+w*1.9); for(let i=0;i<Math.min(n,55);i++) l.push('imp');
   if(w>2) for(let i=0;i<Math.min(Math.floor((w-1)*.6),24);i++) l.splice(Math.random()*l.length|0,0,'troll');
-  if(w%5===0) for(let i=0;i<Math.min(Math.ceil(w/15),4);i++) l.push('boss');
+  if(w===GOAL) l.splice(l.length*.6|0,0,'king'); else if(w%5===0) for(let i=0;i<Math.min(Math.ceil(w/15),4);i++) l.push('boss');
   return l;
 }
+/* Verkstaden: pris, prisökning per köp och högsta antal */
+const PRICE={arrow:45,cannon:60,magic:55}, FLOORUP=1.09;
+const UP={
+  heal:{ic:'🔨',name:'Laga huset',desc:'+40 % hälsa',p:25,k:1.25,max:99},
+  wall:{ic:'🧱',name:'Tjockare väggar',desc:'+30 maxhälsa',p:35,k:1.35,max:10},
+  power:{ic:'⚔️',name:'Eldkraft',desc:'+12 % skada',p:50,k:1.4,max:10},
+  mine:{ic:'💰',name:'Guldgruva',desc:'+15 % guld',p:45,k:1.55,max:6},
+  haste:{ic:'⏳',name:'Snabbare skills',desc:'−10 % väntetid',p:40,k:1.5,max:5}
+};
 
 /* ---------- Rendering ---------- */
 const cv=$('c'), R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
 R.toneMapping=T.ACESFilmicToneMapping; R.toneMappingExposure=1.02; R.shadowMap.enabled=true; R.shadowMap.type=T.PCFShadowMap;
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(50,1,.5,600), world=makeWorld(scene);
-const V=()=>new T.Vector3(), M=new T.Matrix4(), Q=new T.Quaternion(), E=new T.Euler(), C=new T.Color(), a3=V(), b3=V(), c3=V(), UP=new T.Vector3(0,1,0), FWD=new T.Vector3(0,0,1);
+const V=()=>new T.Vector3(), M=new T.Matrix4(), Q=new T.Quaternion(), E=new T.Euler(), C=new T.Color(), a3=V(), b3=V(), c3=V(), FWD=new T.Vector3(0,0,1);
 let comp=null, bloom, quality=+(store.get('tornQ')??2); // 2 = allt, 1 = lägre upplösning, 0 = utan glöd
 function resize(){
   const w=innerWidth,h=innerHeight, pr=Math.min(devicePixelRatio||1,[1,1.4,2][quality]);
@@ -47,7 +56,7 @@ for(const t of ['pointerup','pointercancel']) cv.addEventListener(t,e=>{ ptr.del
 cv.addEventListener('wheel',e=>{ e.preventDefault(); view.zoom=cl(view.zoom*Math.exp(e.deltaY*.001),.5,1.6); },{passive:false});
 function camera(dt){
   view.h+=(towerH()-view.h)*Math.min(1,dt*2);
-  const port=innerWidth<innerHeight, h=view.h, d=(port?25+h*.95:21+h*1.05)*view.zoom, ty=h*.5+(port?-.6:.3)+(G.state==='pick'&&port?-h*.22-1.5:0);
+  const port=innerWidth<innerHeight, h=view.h, d=(port?25+h*.95:21+h*1.05)*view.zoom, ty=h*.5+(port?-.6:.3)+(G.state==='pick'&&port?-h*.42-3.5:0);
   view.ty=view.ty===undefined?ty:view.ty+(ty-view.ty)*Math.min(1,dt*3);
   if(G.state==='menu'&&!calm&&!ptr.size) view.yaw+=dt*.06;
   const s=calm?0:view.shake; view.shake*=Math.exp(-dt*6);
@@ -75,7 +84,7 @@ function particles(dt){
 
 /* ---------- Instanser: fiender, projektiler, livmätare ---------- */
 const inst=(g,m,n,sh)=>{ const i=new T.InstancedMesh(g,m,n); i.count=0; i.frustumCulled=false; i.castShadow=!!sh; i.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(i); return i; };
-const [ig,ie]=imp(), [tg,te]=troll(), FN=140;
+const [ig,ie]=imp(), [tg,te]=troll(), FN=140, kingCrown=crown().map((g,i)=>inst(g,i?glow:solid,2,!i));
 const im={imp:[inst(ig,solid,FN,1),inst(ie,glow,FN)],troll:[inst(tg,solid,FN,1),inst(te,glow,FN)]};
 for(const k in im) for(let i=0;i<FN;i++) im[k][0].setColorAt(i,C.set('#fff'));
 const arrowG=new T.CylinderGeometry(.035,.035,.9,5).rotateX(Math.PI/2), iArrow=inst(arrowG,new T.MeshBasicMaterial({color:new T.Color(2.2,1.5,.7)}),160), iBall=inst(new T.SphereGeometry(.24,12,9),new T.MeshStandardMaterial({color:'#2f2d3a',roughness:.4}),40,1);
@@ -118,13 +127,15 @@ function merging(dt){ // när våningen landat letar den efter sin tvilling
 }
 
 /* ---------- Spelläge ---------- */
-const G={state:'menu',wave:0,hp:100,max:100,floors:[],foes:[],shots:[],queue:[],spawn:0,cd:{},wait:0,slow:0,fx:[]};
+const G={state:'menu',wave:0,hp:100,max:100,floors:[],foes:[],shots:[],queue:[],spawn:0,cd:{},wait:0,fx:[],gold:0,up:{},bought:0};
 let speed=1, best=+(store.get('tornBest')||0);
 const pos=(f,h=.5)=>c3.set(f.x,FOE[f.k].y*h,f.z);
-function reset(){ for(const f of G.floors) house.remove(f.mesh); for(const d of debris) scene.remove(d.m); debris=[]; Object.assign(G,{state:'wait',wave:0,hp:100,max:100,floors:[],foes:[],shots:[],queue:[],cd:{},fx:[],sling:0}); roof.y=BH; world.storm.value=0; $('hud').style.display=''; skills(); hud(); }
-function startWave(){ G.wave++; G.queue=waveList(G.wave); G.spawn=0; G.gapT=Math.max(.16,Math.min(1,15/G.queue.length)); G.lanes=Math.min(PATHS,1+Math.ceil(G.wave/2)); G.lane0=Math.random()*PATHS|0; G.state='play'; hud(); say(G.wave%5?`Våg ${G.wave}`:`Våg ${G.wave}: Storttroll!`); snd('horn'); }
+function reset(){ for(const f of G.floors) house.remove(f.mesh); for(const d of debris) scene.remove(d.m); debris=[]; Object.assign(G,{state:'wait',wave:0,hp:100,max:100,floors:[],foes:[],shots:[],queue:[],cd:{},fx:[],sling:0,gold:85,up:{},bought:0}); roof.y=BH; world.storm.value=0; $('hud').style.display=''; skills(); hud(); }
+function startWave(){ G.wave++; G.queue=waveList(G.wave); G.spawn=0; G.gapT=Math.max(.16,Math.min(1,15/G.queue.length)); G.lanes=Math.min(PATHS,1+Math.ceil(G.wave/2)); G.lane0=Math.random()*PATHS|0; G.state='play'; hud(); say(G.wave===GOAL?'Trollkungen kommer!':G.wave%5?`Våg ${G.wave}`:`Våg ${G.wave}: Storttroll!`); snd('horn'); }
 function spawnFoe(k){ const t=FOE[k], hp=t.hp*foeHp(G.wave), f={k,path:(G.lane0+(Math.random()*G.lanes|0)*2)%PATHS,off:rnd(-1.2,1.2),r:SPAWN,hp,max:hp,spd:t.spd*rnd(.9,1.1),ph:rnd(0,6),hit:0,atk:.4,die:0,x:0,z:0}; pathAt(f.path,f.r,f.off,f); G.foes.push(f); }
-function hurt(f,d){ if(f.die) return; f.hp-=d; f.hit=1; if(f.hp<=0){ f.die=.001; const y=FOE[f.k].y*.5; burst(f.x,y,f.z,f.k==='imp'?'#a6e07a':'#b9b6d8',f.k==='imp'?7:16,{v:3,s:.5,s2:1.1,t:.6,a:.8}); burst(f.x,y,f.z,'#d9a0ff',6,{v:3,s:.22,t:.8,add:1,b:1.8,vy:2,g:5}); snd('pop'); } }
+/** Guld räknas med decimaler men visas avrundat nedåt. */
+function earn(g){ G.gold+=g*(1+.15*(G.up.mine||0)); hud(); }
+function hurt(f,d){ if(f.die) return; f.hp-=d*(1+.12*(G.up.power||0)); f.hit=1; if(f.hp<=0){ f.die=.001; earn(FOE[f.k].gold); burst(f.x,1.2,f.z,'#ffd25a',Math.min(12,2+FOE[f.k].gold/3|0),{v:1.6,vy:5,s:.3,s2:.22,t:.8,g:13,b:1.7,add:.5}); const y=FOE[f.k].y*.5; burst(f.x,y,f.z,f.k==='imp'?'#a6e07a':'#b9b6d8',f.k==='imp'?7:16,{v:3,s:.5,s2:1.1,t:.6,a:.8}); burst(f.x,y,f.z,'#d9a0ff',6,{v:3,s:.22,t:.8,add:1,b:1.8,vy:2,g:5}); snd('pop'); } }
 const alive=()=>G.foes.filter(f=>!f.die);
 function nearest(rg,not){ let b=null; for(const f of G.foes) if(!f.die&&f.r<rg&&!(not&&not.has(f))&&(!b||f.r<b.r)) b=f; return b; }
 function cluster(rg,rad){ let b=null,m=-1; for(const f of G.foes) if(!f.die&&f.r<rg){ let n=0; for(const o of G.foes) if(!o.die&&Math.hypot(o.x-f.x,o.z-f.z)<rad) n+=o.k==='imp'?1:4; if(n>m){m=n;b=f;} } return b; }
@@ -143,8 +154,9 @@ function fire(fl,i){
 }
 /** Skills verkar med de sammanlagda nivåerna för våningstypen. */
 const power=t=>G.floors.reduce((s,f)=>s+(f.type===t?lv(f.l):0),0);
+const skillCd=t=>TYPES[t].cd*Math.pow(.9,G.up.haste||0);
 function cast(t){
-  if(G.state!=='play'||G.cd[t]>0||!alive().length) return; const p=power(t); if(!p) return; G.cd[t]=TYPES[t].cd; snd('skill');
+  if(G.state!=='play'||G.cd[t]>0||!alive().length) return; const p=power(t); if(!p) return; G.cd[t]=skillCd(t); snd('skill');
   if(t==='arrow') G.fx.push({k:t,t:2.4,n:0,p});
   if(t==='magic') G.fx.push({k:t,t:3.2,n:.5,p});
   if(t==='cannon'){ const f=cluster(SPAWN,4.5), q=ahead(f,.95); G.shots.push({k:'b',big:1,a:new T.Vector3(0,towerH(),0),b:new T.Vector3(q.x,.2,q.z),t:0,T:.95,dmg:75*p,rad:5}); }
@@ -168,13 +180,13 @@ function step(dt){ // ett steg av spelregler, utan ritning
   if(G.state==='wait'&&(G.wait-=dt)<=0) startWave();
   if(G.state==='play'){
     if(G.queue.length&&(G.spawn-=dt)<=0){ G.spawn=G.gapT*rnd(.6,1.4); spawnFoe(G.queue.shift()); }
-    for(const f of G.foes){ if(f.die) continue; const t=FOE[f.k], stop=WALL+(f.k==='boss'?1:0);
+    for(const f of G.foes){ if(f.die) continue; const t=FOE[f.k], stop=WALL+(f.k==='king'?2:f.k==='boss'?1:0);
       if(f.r>stop){ f.r=Math.max(stop,f.r-f.spd*dt); f.ph+=dt*f.spd*(f.k==='imp'?5:3.4); pathAt(f.path,f.r,f.off,f); }
       else if((f.atk-=dt)<=0){ f.atk=1.3; f.lunge=1; damage(t.dmg*(1+.09*(G.wave-1))); if(G.state!=='play') return; } }
     if((G.sling-=dt)<=0){ const f=nearest(14); if(f){ shootArrow(1.8,f,6*(1+.05*G.wave),2); G.sling=.55; snd('bow'); } }
     G.floors.forEach((f,i)=>{ if((f.cd-=dt)<=0) f.cd=fire(f,i)?TYPES[f.type].rate*rnd(.92,1.08):.12; });
-    if(!G.queue.length&&!alive().length&&!G.shots.some(s=>s.k==='b')){ G.state='clear'; G.wait=1.1; if(G.wave>best){ best=G.wave; store.set('tornBest',best); } say('Vågen är klarad!'); snd('win'); }
-  }else if(G.state==='clear'&&(G.wait-=dt)<=0) choose();
+    if(!G.queue.length&&!alive().length&&!G.shots.some(s=>s.k==='b')){ G.state='clear'; G.wait=1.1; if(G.wave>best){ best=G.wave; store.set('tornBest',best); } const b=20+G.wave*4; earn(b); say(`Vågen klarad! +${Math.floor(b*(1+.15*(G.up.mine||0)))} guld`); snd('win'); }
+  }else if(G.state==='clear'&&(G.wait-=dt)<=0){ if(G.wave===GOAL) victory(); else shop(); }
   shots(dt); effects(dt); G.foes=G.foes.filter(f=>!f.die||(f.die+=dt)<.28);
 }
 function damage(d){ G.hp-=d; view.shake=Math.max(view.shake,.14); hud(); snd('hit'); if(G.hp<=0) fall(); }
@@ -188,15 +200,17 @@ function fall(){
 /* ---------- Ritning av rörligt ---------- */
 function put(m,i,x,y,z,q,sx,sy,sz){ m.setMatrixAt(i,M.compose(a3.set(x,y,z),q,b3.set(sx,sy,sz))); }
 function draw(t,dt){
-  const n={imp:0,troll:0}; let h=0;
-  for(const f of G.foes){ const k=f.k==='boss'?'troll':f.k; if(n[k]>=FN) continue; const i=n[k]++, d=FOE[f.k], w=Math.sin(f.ph), hop=Math.abs(w)*(k==='imp'?.32:.12);
+  const n={imp:0,troll:0}; let h=0, kn=0;
+  for(const f of G.foes){ const k=f.k==='imp'?'imp':'troll'; if(n[k]>=FN) continue; const i=n[k]++, d=FOE[f.k], w=Math.sin(f.ph), hop=Math.abs(w)*(k==='imp'?.32:.12);
     f.hit*=Math.exp(-dt*9); f.lunge=(f.lunge||0)*Math.exp(-dt*7); const s=d.s*(f.die?Math.max(.01,1-f.die/.28):1)*Math.min(1,.2+(SPAWN-f.r)*1.2), q=1+(Math.abs(w)-.5)*.12;
     pathAt(f.path,Math.max(1,f.r-.4),f.off,b3); const yaw=Math.atan2(b3.x-f.x,b3.z-f.z); E.set(f.lunge*.5,yaw,Math.cos(f.ph)*.13,'YXZ'); Q.setFromEuler(E);
     const l=f.lunge*.6/Math.max(f.r,1); for(const m of im[k]) put(m,i,f.x*(1-l),hop*s,f.z*(1-l),Q,s/q,s*q,s/q);
-    const c=1+f.hit*2.2; im[k][0].setColorAt(i,f.k==='boss'?C.setRGB(1.25*c,.72*c,.85*c):C.setRGB(c,c,c));
+    if(f.k==='king'&&kn<2){ for(const m of kingCrown) put(m,kn,f.x*(1-l),hop*s,f.z*(1-l),Q,s/q,s*q,s/q); kn++; }
+    const c=1+f.hit*2.2; im[k][0].setColorAt(i,f.k==='king'?C.setRGB(1.5*c,.62*c,.6*c):f.k==='boss'?C.setRGB(1.25*c,.72*c,.85*c):C.setRGB(c,c,c));
     if(!f.die&&f.hp<f.max&&h<FN){ const W=k==='imp'?.9:1.6*d.s, p=Math.max(0,f.hp/f.max), y=d.y+.45+hop; put(iBack,h,f.x,y,f.z,cam.quaternion,W+.1,.2,1);
       c3.set(-W*(1-p)/2,0,.03).applyQuaternion(cam.quaternion); put(iBar,h++,f.x+c3.x,y+c3.y,f.z+c3.z,cam.quaternion,W*p,.11,1); } }
   for(const k in im){ for(const m of im[k]){ m.count=n[k]; m.instanceMatrix.needsUpdate=true; } im[k][0].instanceColor.needsUpdate=true; }
+  for(const m of kingCrown){ m.count=kn; m.instanceMatrix.needsUpdate=true; }
   iBack.count=iBar.count=h; let a=0,b=0;
   for(const s of G.shots){ if(s.k==='b'){ if(s.p&&b<40){ const z=s.big?3.4:1; put(iBall,b++,s.p.x,s.p.y,s.p.z,Q.identity(),z,z,z); } } else if(a<160){ Q.setFromUnitVectors(FWD,s.d); put(iArrow,a++,s.p.x,s.p.y,s.p.z,Q,1,1,1); } }
   iArrow.count=a; iBall.count=b; for(const m of [iBack,iBar,iArrow,iBall]) m.instanceMatrix.needsUpdate=true;
@@ -210,31 +224,39 @@ function draw(t,dt){
 /* ---------- Gränssnitt ---------- */
 const ov=$('ov'), thumbs={}; let sayT;
 function say(t){ const m=$('msg'); m.textContent=t; m.style.opacity=1; clearTimeout(sayT); sayT=setTimeout(()=>m.style.opacity=0,1500); }
-function hud(){ $('wave').textContent=`Våg ${G.wave||1}`; $('hp').style.transform=`scaleX(${G.hp/G.max})`; $('hpt').textContent=`${Math.ceil(G.hp)} / ${G.max}`; }
+function hud(){ $('wave').textContent=`Våg ${G.wave||1}${G.wave>GOAL?'':'/'+GOAL}`; $('gold').textContent=`🪙 ${Math.floor(G.gold)}`; $('hp').style.transform=`scaleX(${G.hp/G.max})`; $('hpt').textContent=`${Math.ceil(G.hp)} / ${G.max}`; }
 function skills(){ const box=$('skills'); box.replaceChildren(); if(G.state==='over'||G.state==='menu') return;
   for(const t in TYPES) if(power(t)){ const b=document.createElement('button'); b.className='skill'; b.dataset.t=t; b.innerHTML=`<i style="background-image:url(${thumbs[t+1]})"></i>${TYPES[t].skill}`; b.onclick=()=>cast(t); box.append(b); } }
-function tickSkills(){ for(const b of $('skills').children){ const c=(G.cd[b.dataset.t]||0)/TYPES[b.dataset.t].cd; b.firstChild.style.setProperty('--c',c); b.classList.toggle('wait',c>0); } $('skills').style.visibility=G.state==='pick'?'hidden':''; }
+function tickSkills(){ for(const b of $('skills').children){ const c=(G.cd[b.dataset.t]||0)/skillCd(b.dataset.t); b.firstChild.style.setProperty('--c',c); b.classList.toggle('wait',c>0); } $('skills').style.visibility=G.state==='pick'||G.state==='won'?'hidden':''; }
 function panel(cls,...els){ ov.className=cls; ov.replaceChildren(...els); }
 function el(h){ const d=document.createElement('div'); d.innerHTML=h; return d.firstElementChild; }
-function options(){
-  const w=G.wave, l=()=>{ let x=1; while(x<6&&Math.random()<Math.min(.42,(w-3)*.03)) x++; return x; };
-  const o=Object.keys(TYPES).map(t=>({t,l:l()})); if(G.hp<G.max*.8||Math.random()<.25) o.push({t:'heal'}); if(w>1) o.push({t:'wall'});
-  for(let i=o.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [o[i],o[j]]=[o[j],o[i]]; }
-  const r=o.slice(0,3); if(!r.some(x=>TYPES[x.t])) r[0]={t:pick(Object.keys(TYPES)),l:l()}; return r;
+const price=id=>UP[id]?Math.round(UP[id].p*Math.pow(UP[id].k,G.up[id]||0)):Math.round(PRICE[id]*Math.pow(FLOORUP,G.bought));
+/** Varför något inte går att köpa, annars null. */
+function blocked(id){
+  if(id==='heal'&&G.hp>=G.max) return 'Huset är helt'; if(UP[id]&&(G.up[id]||0)>=UP[id].max) return 'Max';
+  if(TYPES[id]){ if(G.floors.some(f=>f.merge>0)) return 'Bygger …'; if(G.floors.length>=MAXF&&!G.floors.some(f=>f.type===id&&f.l===1)) return 'Fullt torn'; } return null;
 }
-function take(o){ if(G.state!=='pick') return;
-  if(o.t==='heal') G.hp=Math.min(G.max,G.hp+G.max*.5); else if(o.t==='wall'){ G.max+=40; G.hp+=40; } else addFloor(o.t,o.l);
-  snd('skill'); G.state='wait'; G.wait=TYPES[o.t]?2.4:1; ov.classList.add('off'); hud(); skills(); }
-function choose(){
-  G.state='pick'; const c=el('<div class="cards"></div>');
-  for(const o of options()){ const t=TYPES[o.t], twin=t&&G.floors.some(f=>f.type===o.t&&f.l===o.l), b=document.createElement('button'); b.className='card';
-    b.innerHTML=t?`<img alt="" src="${thumb(o.t,o.l)}"><b>${t.name}</b><span>${t.desc}</span><em>${twin?`Blir nivå ${o.l+1}`:`Nivå ${o.l}`}</em>`
-      :o.t==='heal'?'<div class="em">🔨</div><b>Laga huset</b><span>Ger tillbaka hälften av husets hälsa.</span><em>Direkt</em>':'<div class="em">🧱</div><b>Tjockare väggar</b><span>Huset tål 40 mer resten av omgången.</span><em>Permanent</em>';
-    b.onclick=()=>take(o); c.append(b); }
-  panel('pick',el('<h2>Välj en förstärkning</h2>'),c);
+function buy(id){
+  if(G.state!=='pick'||blocked(id)||G.gold<price(id)) return false; G.gold-=price(id);
+  if(TYPES[id]){ G.bought++; addFloor(id,1); } else { G.up[id]=(G.up[id]||0)+1; if(id==='heal') G.hp=Math.min(G.max,G.hp+G.max*.4); if(id==='wall'){ G.max+=30; G.hp+=30; } }
+  snd('skill'); hud(); skills(); stock(); return true;
 }
-function menu(){ G.state='menu'; const top=el(`<div><h1>Towern</h1><div class="sub">Bygg din stuga en våning högre för varje våg.${best?`<br>Rekord: våg ${best}`:''}</div></div>`), bot=el('<div><button class="play">Spela</button><a class="back" href="/">Till Spelhörnan</a></div>'); bot.querySelector('button').onclick=begin; panel('menu',top,bot); }
-function begin(){ audio(); reset(); G.wait=.8; ov.classList.add('off'); }
+function next(){ if(G.state!=='pick') return; G.state='wait'; G.wait=G.floors.some(f=>f.merge>0)?1.6:.5; ov.classList.add('off'); skills(); }
+/** Uppdaterar priser och vad man har råd med utan att bygga om panelen. */
+function stock(){ for(const b of ov.querySelectorAll('[data-id]')){ const id=b.dataset.id, x=blocked(id), l=TYPES[id]&&G.floors.some(f=>f.type===id&&f.l===1);
+  b.disabled=!!x||G.gold<price(id); b.querySelector('em').textContent=x||`🪙 ${price(id)}`; const m=b.querySelector('u'); if(m) m.textContent=l?'Slås ihop':'Ny våning'; } }
+function shop(){
+  G.state='pick'; const c=el('<div class="cards"></div>'), u=el('<div class="ups"></div>'), go=el(`<button class="play">Starta våg ${G.wave+1}</button>`); go.onclick=next;
+  const add=(to,cls,id,h)=>{ const b=document.createElement('button'); b.className=cls; b.dataset.id=id; b.innerHTML=h; b.onclick=()=>buy(id); to.append(b); };
+  for(const t in TYPES) add(c,'card',t,`<img alt="" src="${thumb(t,1)}"><b>${TYPES[t].name}</b><span>${TYPES[t].desc}</span><u></u><em></em>`);
+  for(const k in UP) add(u,'up',k,`<i>${UP[k].ic}</i><span><b>${UP[k].name}</b>${UP[k].desc}</span><em></em>`);
+  panel('pick',c,u,go); stock(); skills();
+}
+function victory(){ G.state='won'; snd('merge'); const top=el(`<div><h1>Du vann!</h1><div class="sub">Trollkungen är besegrad och huset står kvar.<br>Hur långt når du i oändligt läge?</div></div>`), bot=el('<div><button class="play">Fortsätt</button><br><button class="again">Börja om</button></div>');
+  bot.querySelector('.play').onclick=shop; bot.querySelector('.again').onclick=begin; panel('menu',top,bot);
+  for(let i=0;i<160;i++) puff(rnd(-7,7),rnd(5,16),rnd(-7,7),pick(['#ffd25a','#ff7fa0','#7fe9ff','#a6e07a']),{v:2,vy:3,s:.35,s2:.3,t:3.5,g:2.5,b:1.5}); }
+function menu(){ G.state='menu'; const top=el(`<div><h1>Towern</h1><div class="sub">Samla guld, bygg stugan högre<br>och besegra Trollkungen på våg ${GOAL}.${best?`<br>Rekord: våg ${best}`:''}</div></div>`), bot=el('<div><button class="play">Spela</button><a class="back" href="/">Till Spelhörnan</a></div>'); bot.querySelector('button').onclick=begin; panel('menu',top,bot); }
+function begin(){ audio(); reset(); shop(); }
 function gameOver(){ G.state='done'; const w=G.wave-1, top=el(`<div><h1>Huset föll</h1><div class="sub">Du klarade ${w} ${w===1?'våg':'vågor'}.<br>Rekord: ${best}</div></div>`), bot=el('<div><button class="play">Spela igen</button><a class="back" href="/">Till Spelhörnan</a></div>'); bot.querySelector('button').onclick=begin; panel('menu',top,bot); }
 $('speed').onclick=()=>{ speed=speed===1?2:1; $('speed').textContent=speed+'×'; };
 addEventListener('keydown',e=>{ const i='123'.indexOf(e.key); if(i<0||!e.key) return; (G.state==='pick'?ov.querySelectorAll('.card'):$('skills').children)[i]?.click(); });
@@ -255,7 +277,7 @@ const SND={bow:[70,()=>noise(3200*rnd(.8,1.2),.07,.1,'bandpass')],pop:[45,()=>to
 function snd(k){ if(!ac||muted||G.sim) return; const n=performance.now(); if(n-(last[k]||-1e9)<SND[k][0]) return; last[k]=n; SND[k][1](); }
 
 /* ---------- Loop ---------- */
-let running=false, prev=0, T0=0, slowT=0, frames=0, acc=0;
+let busy=false, running=false, prev=0, T0=0, slowT=0, frames=0, acc=0;
 function render(){ comp&&quality?comp.render():R.render(scene,cam); }
 function frame(now){
   requestAnimationFrame(frame); const real=(now-prev)/1000; prev=now; if(document.hidden) return; const dt=Math.min(real,.05);
@@ -263,8 +285,8 @@ function frame(now){
   if(real<.5&&!window.noAuto){ acc+=real; if(++frames===90){ if(acc/90>.026&&quality>0&&++slowT>1){ quality--; store.set('tornQ',quality); slowT=0; resize(); } acc=frames=0; } }
   tick(dt,speed);
 }
-function tick(dt,sp=1){ T0+=dt; for(let i=0;i<sp;i++) step(dt); if(G.state==='over'&&(G.wait-=dt)<=0) gameOver(); merging(dt); tower(dt); world.update(T0); camera(dt); draw(T0,dt*sp); particles(dt*sp); tickSkills(); render(); }
+function tick(dt,sp=1){ T0+=dt; for(let i=0;i<sp;i++) step(dt); if(G.state==='over'&&(G.wait-=dt)<=0) gameOver(); merging(dt); tower(dt); world.update(T0); camera(dt); draw(T0,dt*sp); particles(dt*sp); tickSkills(); if(G.state==='pick'){ const m=G.floors.some(f=>f.merge>0); if(m!==busy){ busy=m; stock(); } } render(); }
 document.addEventListener('visibilitychange',()=>{ if(ac) document.hidden?ac.suspend():ac.resume(); prev=performance.now(); });
 
 resize(); for(const t in TYPES) thumb(t,1); running=true; menu(); requestAnimationFrame(t=>{ prev=t; frame(t); });
-if(new URLSearchParams(location.search).has('test')) window.TT={G,R,step,tick,take,options,cast,addFloor,merging,reset,choose,view,startWave,get best(){return best}};
+if(new URLSearchParams(location.search).has('test')) window.TT={G,R,step,tick,cast,addFloor,merging,reset,shop,buy,next,price,blocked,victory,view,get best(){return best}};

@@ -1,6 +1,6 @@
 // Omgivningen: himmel, hav, berg, ön med stigar, by och träd.
 import * as T from './three.min.js';
-import {Kit,rnd,TAU,hut,tree,rock,solid,glow,cyl,box,ball} from './models.js?v=2';
+import {Kit,rnd,TAU,hut,tree,rock,solid,glow,cyl,box,ball} from './models.js?v=3';
 
 export const PATHS=5, SPAWN=21, WALL=3.5, ISLE=29;
 const HORIZON='#d99a9c', SUN=new T.Vector3(-.62,.3,-.72).normalize();
@@ -9,9 +9,9 @@ export function pathAt(i,r,off,out){
   const a=i/PATHS*TAU+.32+.2*Math.sin(r*.21+i*1.7)+off/Math.max(r,1);
   out.x=Math.sin(a)*r; out.z=Math.cos(a)*r; return out;
 }
-const NOISE=`float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
-float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+7.1;a*=.5;}return s;}`;
+const NOISE=`float h2(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.1;a*=.5;}return s;}`;
 const END='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
 /** Klippa: kon med veckade sidor och trasiga avsatser, platta ytor. */

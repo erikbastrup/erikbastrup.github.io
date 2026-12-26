@@ -57,37 +57,38 @@ function shingles(k,n,rad,h,y,cols,rows=9,pow=1.35,top=0){
 const lantern=(k,x,y,z)=>{ k.add(box(.05,.16,.05,0),DARK,x,y+.17,z); k.add(ball(.12,8),WIN,x,y,z,{g:2.6}); k.add(cone(.15,.12,6),DARK,x,y+.13,z); };
 
 export function cottage(){
-  const k=new Kit();
-  k.add(box(4.3,.6,4.3,.18),'#8d8595',0,.2,0);
-  for(let i=0;i<44;i++){ const s=i%4, u=rnd(-2.05,2.05), p=2.14, x=[u,p,u,-p][s], z=[p,u,-p,u][s]; k.add(rock(rnd(.17,.3)),pickC(['#9b93a4','#80788c','#aaa0a8']),x,rnd(.05,.45),z,{r:[rnd(0,6),rnd(0,6),0]}); }
-  k.add(box(3.7,2.2,3.7,.12),CREAM,0,1.5,0);
-  for(let s=0;s<4;s++){
-    const a=s*Math.PI/2, at=(geo,c,x,y,z,o={})=>k.add(geo,c,x*Math.cos(a)+z*Math.sin(a),y,-x*Math.sin(a)+z*Math.cos(a),{...o,r:[o.r?.[0]||0,a,o.r?.[2]||0]});
-    at(box(.24,2.2,.24),WOOD,1.82,1.5,1.82);
-    for(const y of [.56,1.45,2.5]) at(box(3.7,.17,.14),WOOD,0,y,1.87);
-    for(const x of [-1.55,1.55]) at(box(.13,1.05,.1),WOOD,x*.93,1.98,1.88,{r:[0,0,x>0?.45:-.45]});
+  const k=new Kit(), W=1.95;
+  k.add(cyl(2.2,2.35,.6,32),'#8d8595',0,.2,0);
+  for(let i=0;i<46;i++){ const a=rnd(.32,TAU-.32); k.add(rock(rnd(.17,.3)),pickC(['#9b93a4','#80788c','#aaa0a8']),Math.sin(a)*2.27,rnd(.05,.45),Math.cos(a)*2.27,{r:[rnd(0,6),rnd(0,6),0]}); }
+  k.add(cyl(W,W,2.2,32),CREAM,0,1.5,0);
+  for(const y of [.56,2.5]) k.add(cyl(W+.09,W+.09,.18,32),WOOD,0,y,0);
+  k.ring(8,W,1.5,box(.2,2,.2),WOOD,{},Math.PI/8);
+  for(let s=0;s<8;s++){
+    const a=s*Math.PI/4, at=(geo,c,x,y,z,o={})=>k.add(geo,c,x*Math.cos(a)+z*Math.sin(a),y,-x*Math.sin(a)+z*Math.cos(a),{...o,r:[o.r?.[0]||0,a,o.r?.[2]||0]});
     if(s===0){
-      at(box(1.05,1.55,.14,.1),'#8a4a2c',0,1.12,1.92); at(cyl(.52,.52,.14,20),'#8a4a2c',0,1.86,1.92,{r:[Math.PI/2,0,0]});
-      for(const x of [-.25,0,.25]) at(box(.04,1.4,.05,0),DARK,x,1.1,2);
-      at(ball(.07,8),GOLD,.34,1.1,2.02); at(box(1.5,.18,.7),'#a59aa6',0,.42,2.35); at(box(1.8,.18,.7),'#958b98',0,.2,2.7);
-      for(const x of [-.95,.95]) lantern(k,x,1.75,2.08);
-    }else{
-      at(box(1.15,1.05,.12),DARK,0,1.62,1.9); at(box(.94,.84,.12,0),WIN,0,1.62,1.94,{g:1.9});
-      at(box(.07,.9,.1,0),WOOD,0,1.62,1.99); at(box(1,.07,.1,0),WOOD,0,1.62,1.99);
-      for(const x of [-.83,.83]) at(box(.42,1.05,.09),'#4d8a86',x,1.62,1.96);
-      at(box(1.3,.24,.3),WOOD,0,.95,2.06);
-      for(let i=0;i<9;i++) at(ball(rnd(.09,.15),7),pickC(['#ff7fa0','#ffb3c4','#ffe08a','#5f9a55']),rnd(-.58,.58),rnd(1.08,1.2),2.06+rnd(-.08,.12));
+      at(box(1.02,1.5,.2,.1),'#8a4a2c',0,1.1,1.95); at(cyl(.51,.51,.2,20),'#8a4a2c',0,1.8,1.95,{r:[Math.PI/2,0,0]});
+      for(const x of [-.25,0,.25]) at(box(.04,1.4,.05,0),DARK,x,1.1,2.06);
+      at(ball(.07,8),GOLD,.34,1.1,2.08); at(box(1.5,.18,.7),'#a59aa6',0,.42,2.45); at(box(1.8,.18,.7),'#958b98',0,.2,2.8);
+      for(const x of [-.74,.74]) lantern(k,x,1.75,2.02);
+    }else if(s%2===0){
+      at(box(.92,1.05,.16),DARK,0,1.62,1.9); at(box(.74,.86,.16,0),WIN,0,1.62,1.94,{g:1.9});
+      at(box(.07,.9,.1,0),WOOD,0,1.62,2.01); at(box(.8,.07,.1,0),WOOD,0,1.62,2.01);
+      for(const x of [-.62,.62]) at(box(.26,1.05,.09),'#4d8a86',x,1.62,1.92);
+      at(box(1.15,.24,.32),WOOD,0,.95,2.06);
+      for(let i=0;i<9;i++) at(ball(rnd(.09,.15),7),pickC(['#ff7fa0','#ffb3c4','#ffe08a','#5f9a55']),rnd(-.5,.5),rnd(1.08,1.2),2.08+rnd(-.08,.12));
+    }else{ // korsvirke
+      at(box(1.4,.14,.1),WOOD,0,1.45,1.9); for(const x of [-.36,.36]) at(box(.12,1.1,.1),WOOD,x,1.98,1.88,{r:[0,0,x>0?.5:-.5]});
     }
   }
-  for(let i=0;i<26;i++){ const a=rnd(.5,TAU-.5); k.add(ball(rnd(.2,.42),8),pickC(['#4f8a55','#6aa05a','#e58aa6','#3f7550']),Math.sin(a)*rnd(2.7,3),rnd(0,.15),Math.cos(a)*rnd(2.7,3)); }
+  for(let i=0;i<26;i++){ const a=rnd(.5,TAU-.5); k.add(ball(rnd(.2,.4),8),pickC(['#4f8a55','#6aa05a','#e58aa6','#3f7550']),Math.sin(a)*rnd(2.5,2.8),rnd(0,.15),Math.cos(a)*rnd(2.5,2.8)); }
   k.h=2.62; return k;
 }
 const pickC=a=>a[Math.random()*a.length|0];
 
 export function cottageRoof(){
   const k=new Kit();
-  k.add(box(4.5,.16,4.5),WOOD,0,.06,0);
-  shingles(k,4,3.35,2.7,.1,['#b9483f','#c9574a','#a83e3d'],9,1.15);
+  k.add(cyl(2.45,2.3,.18,32),WOOD,0,.06,0); k.ring(12,2.2,.02,box(.14,.26,.7),DARK,{},.2);
+  shingles(k,24,2.95,2.75,.1,['#b9483f','#c9574a','#a83e3d'],9,1.2);
   k.add(box(.62,1.7,.62),'#9b8f9c',1.05,1.6,-.5); k.add(box(.78,.2,.78),'#837789',1.05,2.45,-.5);
   k.add(box(1.05,.95,1),CREAM,0,.85,1.55); k.add(box(.6,.55,.1,0),WIN,0,.88,2.06,{g:1.9}); k.add(box(.06,.58,.14,0),WOOD,0,.88,2.07);
   for(const s of [-1,1]) k.add(box(.95,.12,1.3),'#a83e3d',s*.36,1.42,1.62,{r:[0,0,-s*.72]});
@@ -158,6 +159,11 @@ export function floorModel(type,l){
   return g;
 }
 
+/** Trollkungens krona, i trollets koordinater. */
+export function crown(){
+  const k=new Kit(); k.add(cyl(.46,.42,.22,16),GOLD,0,2.55,.3,{j:0}); k.ring(7,.42,.1,cone(.12,.36,4),GOLD,{j:0}); for(const g of k.solid.slice(1)) g.translate(0,2.72,.3);
+  k.add(ball(.09,8),'#ff4d6a',0,2.56,.75,{g:2}); return k.geos();
+}
 export function imp(){
   const k=new Kit(), G='#5fae6a', D='#3f8557';
   k.add(ball(.42,14),G,0,.5,0,{s:[1,.95,.9],j:0}); k.add(ball(.28,10),'#a9d88a',0,.42,.2,{j:0}); k.add(ball(.4,14),G,0,1,.05,{s:[1.1,.9,.95],j:0});
