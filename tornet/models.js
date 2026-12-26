@@ -1,0 +1,202 @@
+// Alla modeller byggs av enkla former med färg per hörn och slås ihop, så att varje sak blir högst två ritanrop.
+import * as T from './three.min.js';
+
+export const rnd=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
+export const solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.82});
+export const glow=new T.MeshBasicMaterial({vertexColors:true});
+const m4=new T.Matrix4(), q=new T.Quaternion(), e=new T.Euler(), v=new T.Vector3(), s3=new T.Vector3(), col=new T.Color();
+
+export class Kit{
+  constructor(){ this.solid=[]; this.glow=[]; }
+  /** o: r=[x,y,z] rotation, s=[x,y,z] skala, g=lysstyrka (glöd), j=färgvariation */
+  add(geo,color,x=0,y=0,z=0,o={}){
+    let g=geo.index?geo.toNonIndexed():geo.clone();
+    g.deleteAttribute('uv');
+    g.computeBoundingBox();
+    const {min,max}=g.boundingBox, n=g.attributes.position.count, c=new Float32Array(n*3), P=g.attributes.position;
+    col.set(color); const j=1+rnd(-1,1)*(o.j??.07);
+    for(let i=0;i<n;i++){
+      const k=o.g?o.g:j*(.72+.36*(P.getY(i)-min.y)/(max.y-min.y||1)); // mörkare nertill = billig skuggning
+      c[i*3]=col.r*k; c[i*3+1]=col.g*k; c[i*3+2]=col.b*k;
+    }
+    g.setAttribute('color',new T.BufferAttribute(c,3));
+    q.setFromEuler(e.set(...(o.r||[0,0,0]),'YXZ'));
+    g.applyMatrix4(m4.compose(v.set(x,y,z),q,s3.set(...(o.s||[1,1,1]))));
+    (o.g?this.glow:this.solid).push(g); return this;
+  }
+  /** Lägger samma del runt mitten, n gånger. f(vinkel) får ändra. */
+  ring(n,rad,y,geo,color,o={},a0=0){
+    for(let i=0;i<n;i++){ const a=a0+i/n*TAU; this.add(geo,color,Math.sin(a)*rad,y,Math.cos(a)*rad,{...o,r:[o.r?.[0]||0,a+(o.r?.[1]||0),o.r?.[2]||0]}); }
+    return this;
+  }
+  geos(){ return [this.solid,this.glow].map(l=>l.length?T.mergeGeometries(l):null); }
+  build(shadow=true){
+    const g=new T.Group(), [a,b]=this.geos();
+    if(a){ const m=new T.Mesh(a,solid); m.castShadow=shadow; m.receiveShadow=true; g.add(m); }
+    if(b) g.add(new T.Mesh(b,glow));
+    return g;
+  }
+}
+export const box=(w,h,d,r=.06)=>r?new T.RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2.1,h/2.1,d/2.1)):new T.BoxGeometry(w,h,d);
+export const cyl=(a,b,h,n=20,open=false)=>new T.CylinderGeometry(a,b,h,n,1,open);
+export const cone=(r,h,n=8)=>new T.ConeGeometry(r,h,n);
+export const ball=(r,n=12)=>new T.SphereGeometry(r,n,Math.max(6,n*.7|0));
+export const rock=r=>new T.IcosahedronGeometry(r,0);
+const torus=(r,t,n=28)=>new T.TorusGeometry(r,t,6,n);
+
+const WIN='#ffb650', GOLD='#e8b04a', WOOD='#6e4128', DARK='#4a2b20', CREAM='#f0d9b0';
+
+/** Tak i spånrader. n sidor, svängd profil. */
+function shingles(k,n,rad,h,y,cols,rows=9,pow=1.35,top=0){
+  const R=t=>top+(rad-top)*Math.pow(1-t,pow);
+  for(let i=0;i<rows;i++){
+    const a=i/rows,b=(i+1)/rows;
+    k.add(cyl(R(b)+.03,R(a)+.1,h/rows+.06,n),cols[i%cols.length],0,y+h*(a+b)/2,0,{r:[0,n===4?Math.PI/4:Math.PI/n,0],j:.1});
+  }
+}
+const lantern=(k,x,y,z)=>{ k.add(box(.05,.16,.05,0),DARK,x,y+.17,z); k.add(ball(.12,8),WIN,x,y,z,{g:2.6}); k.add(cone(.15,.12,6),DARK,x,y+.13,z); };
+
+export function cottage(){
+  const k=new Kit();
+  k.add(box(4.3,.6,4.3,.18),'#8d8595',0,.2,0);
+  for(let i=0;i<44;i++){ const s=i%4, u=rnd(-2.05,2.05), p=2.14, x=[u,p,u,-p][s], z=[p,u,-p,u][s]; k.add(rock(rnd(.17,.3)),pickC(['#9b93a4','#80788c','#aaa0a8']),x,rnd(.05,.45),z,{r:[rnd(0,6),rnd(0,6),0]}); }
+  k.add(box(3.7,2.2,3.7,.12),CREAM,0,1.5,0);
+  for(let s=0;s<4;s++){
+    const a=s*Math.PI/2, at=(geo,c,x,y,z,o={})=>k.add(geo,c,x*Math.cos(a)+z*Math.sin(a),y,-x*Math.sin(a)+z*Math.cos(a),{...o,r:[o.r?.[0]||0,a,o.r?.[2]||0]});
+    at(box(.24,2.2,.24),WOOD,1.82,1.5,1.82);
+    for(const y of [.56,1.45,2.5]) at(box(3.7,.17,.14),WOOD,0,y,1.87);
+    for(const x of [-1.55,1.55]) at(box(.13,1.05,.1),WOOD,x*.93,1.98,1.88,{r:[0,0,x>0?.45:-.45]});
+    if(s===0){
+      at(box(1.05,1.55,.14,.1),'#8a4a2c',0,1.12,1.92); at(cyl(.52,.52,.14,20),'#8a4a2c',0,1.86,1.92,{r:[Math.PI/2,0,0]});
+      for(const x of [-.25,0,.25]) at(box(.04,1.4,.05,0),DARK,x,1.1,2);
+      at(ball(.07,8),GOLD,.34,1.1,2.02); at(box(1.5,.18,.7),'#a59aa6',0,.42,2.35); at(box(1.8,.18,.7),'#958b98',0,.2,2.7);
+      for(const x of [-.95,.95]) lantern(k,x,1.75,2.08);
+    }else{
+      at(box(1.15,1.05,.12),DARK,0,1.62,1.9); at(box(.94,.84,.12,0),WIN,0,1.62,1.94,{g:1.9});
+      at(box(.07,.9,.1,0),WOOD,0,1.62,1.99); at(box(1,.07,.1,0),WOOD,0,1.62,1.99);
+      for(const x of [-.83,.83]) at(box(.42,1.05,.09),'#4d8a86',x,1.62,1.96);
+      at(box(1.3,.24,.3),WOOD,0,.95,2.06);
+      for(let i=0;i<9;i++) at(ball(rnd(.09,.15),7),pickC(['#ff7fa0','#ffb3c4','#ffe08a','#5f9a55']),rnd(-.58,.58),rnd(1.08,1.2),2.06+rnd(-.08,.12));
+    }
+  }
+  for(let i=0;i<26;i++){ const a=rnd(.5,TAU-.5); k.add(ball(rnd(.2,.42),8),pickC(['#4f8a55','#6aa05a','#e58aa6','#3f7550']),Math.sin(a)*rnd(2.7,3),rnd(0,.15),Math.cos(a)*rnd(2.7,3)); }
+  k.h=2.62; return k;
+}
+const pickC=a=>a[Math.random()*a.length|0];
+
+export function cottageRoof(){
+  const k=new Kit();
+  k.add(box(4.5,.16,4.5),WOOD,0,.06,0);
+  shingles(k,4,3.35,2.7,.1,['#b9483f','#c9574a','#a83e3d'],9,1.15);
+  k.add(box(.62,1.7,.62),'#9b8f9c',1.05,1.6,-.5); k.add(box(.78,.2,.78),'#837789',1.05,2.45,-.5);
+  k.add(box(1.05,.95,1),CREAM,0,.85,1.55); k.add(box(.6,.55,.1,0),WIN,0,.88,2.06,{g:1.9}); k.add(box(.06,.58,.14,0),WOOD,0,.88,2.07);
+  for(const s of [-1,1]) k.add(box(.95,.12,1.3),'#a83e3d',s*.36,1.42,1.62,{r:[0,0,-s*.72]});
+  k.add(cyl(.03,.05,.9,6),GOLD,0,3.1,0); k.add(ball(.13,10),GOLD,0,2.95,0); k.add(cone(.13,.5,4),GOLD,.2,3.4,0,{r:[0,0,-Math.PI/2]});
+  k.chimney=[1.05,2.6,-.5]; return k;
+}
+export function spire(){
+  const k=new Kit();
+  k.add(cyl(2.2,2,.2,8),WOOD,0,.08,0,{r:[0,Math.PI/8,0]});
+  k.ring(8,2.02,.02,box(.14,.3,.5),DARK,{},Math.PI/8);
+  shingles(k,8,2.7,3.7,.15,['#2f7f86','#39909a','#2a6d7c'],12,1.7,.07);
+  for(let i=0;i<4;i++){ const a=i*Math.PI/2, S=Math.sin(a), C=Math.cos(a);
+    k.add(box(.66,.8,.8),CREAM,S*1.5,.82,C*1.5,{r:[0,a,0]}); k.add(box(.38,.46,.1,0),WIN,S*1.91,.85,C*1.91,{r:[0,a,0],g:1.9});
+    k.add(cone(.66,.6,4),'#2a6d7c',S*1.5,1.5,C*1.5,{r:[0,a+Math.PI/4,0]}); k.add(ball(.07,8),GOLD,S*1.5,1.84,C*1.5); }
+  k.add(torus(.2,.05,14),GOLD,0,3.65,0,{r:[Math.PI/2,0,0]}); k.add(cyl(.03,.05,1,6),GOLD,0,4.2,0); k.add(ball(.16,12),GOLD,0,3.95,0);
+  k.add(box(.9,.42,.04,0),'#e0574f',.48,4.45,0); k.add(cone(.21,.3,4),'#e0574f',1.05,4.45,0,{r:[0,0,-Math.PI/2],s:[1,1,.15]});
+  k.chimney=[0,-9,0]; return k;
+}
+
+export const FH=2.25; // våningshöjd
+function trim(k,l,r){ // nivåmärken: guldband, vimplar och till sist lysande ring
+  if(l>1){ for(let i=0;i<Math.min(l-1,3);i++) k.add(torus(r+.05,.055),GOLD,0,.2+i*.15,0,{r:[Math.PI/2,0,0]}); k.ring(8,r+.08,.27,ball(.1,8),GOLD); }
+  if(l>2) for(let i=0;i<4;i++){ const a=(i+.5)*Math.PI/2, S=Math.sin(a), C=Math.cos(a); k.add(cyl(.03,.03,1.2,6),GOLD,S*(r+.4),1.7,C*(r+.4),{r:[.5,a,0]}); k.add(box(.42,.75,.03,0),'#e0574f',S*(r+.68),1.72,C*(r+.68),{r:[0,a,0]}); }
+  if(l>3) k.add(torus(r+.12,.045,40),'#7ff0ff',0,2.12,0,{r:[Math.PI/2,0,0],g:2.4});
+}
+const FL={
+  arrow(k,l){
+    k.add(cyl(1.75,1.75,FH,8),'#a8683c',0,FH/2,0,{r:[0,Math.PI/8,0]});
+    for(let i=0;i<5;i++) k.add(cyl(1.79,1.79,.05,8),DARK,0,.35+i*.4,0,{r:[0,Math.PI/8,0]});
+    k.ring(8,1.76,FH/2,box(.2,FH,.2),DARK,{},Math.PI/8);
+    k.add(cyl(2.5,2.3,.16,8),WOOD,0,.12,0,{r:[0,Math.PI/8,0]});
+    k.ring(16,2.34,.45,box(.07,.6,.07,0),WOOD); k.ring(8,2.27,.74,box(1.9,.1,.12),'#8a5230');
+    k.ring(8,1.63,1.25,box(.55,.75,.1,0),WIN,{g:1.8}); k.ring(8,1.68,1.25,box(.06,.8,.1,0),DARK);
+    shingles(k,8,2.75,.62,1.83,['#4f8d5a','#5e9e62','#437c54'],3,1,1.75);
+    for(let i=0;i<4;i++){ const a=i*Math.PI/2, S=Math.sin(a), C=Math.cos(a), r=2.4; // armborst
+      k.add(box(.13,.13,1),'#c98a4c',S*r,.98,C*r,{r:[0,a,0]}); k.add(torus(.42,.05,10),'#e6d3a8',S*(r+.35),.98,C*(r+.35),{r:[Math.PI/2,a,0],s:[1,.45,1]}); k.add(cone(.09,.3,6),'#dfe6ee',S*(r+.62),1.02,C*(r+.62),{r:[Math.PI/2,a,0]}); }
+    for(let i=0;i<8;i++){ const a=(i+.5)/8*TAU; lantern(k,Math.sin(a)*2.62,1.55,Math.cos(a)*2.62); }
+    trim(k,l,2.45);
+  },
+  cannon(k,l){
+    k.add(cyl(1.85,2.05,FH,24),'#b59a86',0,FH/2,0);
+    for(let y=0;y<5;y++) for(let i=0;i<15;i++) if(Math.random()<.62){ const a=(i+(y%2)/2)/15*TAU, r=2.03-y*.04; k.add(box(.68,.33,.14,.05),pickC(['#c4a990','#a58b7c','#bda18f','#99838a']),Math.sin(a)*r,.4+y*.38,Math.cos(a)*r,{r:[0,a,0],j:.1}); }
+    k.add(cyl(2.35,2.1,.28,24),'#8f7a78',0,1.98,0); k.add(cyl(2.3,2.2,.22,24),'#8f7a78',0,.11,0);
+    k.ring(12,2.22,2.24,box(.55,.4,.3,.05),'#b59a86');
+    const n=l>2?8:6;
+    for(let i=0;i<n;i++){ const a=i/n*TAU, S=Math.sin(a), C=Math.cos(a);
+      k.add(cyl(.42,.42,.3,16),'#6b5a60',S*1.98,1.1,C*1.98,{r:[Math.PI/2,a,0]}); k.add(cyl(.33,.33,.34,16),'#ff7a35',S*1.98,1.1,C*1.98,{r:[Math.PI/2,a,0],g:1.2});
+      k.add(cyl(.19,.27,1.15,14),'#4a4a5c',S*2.35,1.12,C*2.35,{r:[Math.PI/2-.08,a,0]}); k.add(torus(.21,.06,14),l>1?GOLD:'#6a6a7e',S*2.9,1.17,C*2.9,{r:[0,a,0]}); 
+      const b=a+Math.PI/n, s=Math.sin(b), c=Math.cos(b); k.add(box(.46,1.05,.05,0),'#c23f49',s*2.17,1.25,c*2.17,{r:[-.04,b,0]}); k.add(ball(.1,8),GOLD,s*2.21,1.3,c*2.21); }
+    trim(k,l,2.12);
+  },
+  magic(k,l){
+    k.add(cyl(1.5,1.62,FH,16),'#cfc3e6',0,FH/2,0);
+    k.add(cyl(2.15,1.95,.24,16),'#a18fc9',0,.12,0); k.add(cyl(2.2,1.85,.28,16),'#a18fc9',0,2.1,0);
+    k.ring(8,1.9,1.1,cyl(.12,.15,1.85,10),'#efe6fb',{},Math.PI/8); k.ring(8,1.9,.32,ball(.19,10),GOLD,{},Math.PI/8); k.ring(8,1.9,1.92,ball(.17,10),GOLD,{},Math.PI/8);
+    for(let i=0;i<8;i++){ const a=i/8*TAU, S=Math.sin(a), C=Math.cos(a), cs=['#ff6fc0','#61d8ff','#b07bff','#ffd166'];
+      k.add(box(.68,1.45,.12),'#6f5a9c',S*1.55,1.12,C*1.55,{r:[0,a,0]});
+      for(let y=0;y<4;y++) for(let x=0;x<2;x++){ const u=(x-.5)*.27; k.add(box(.23,.3,.1,0),cs[(x+y+i)%4],S*1.6+C*u,.6+y*.34,C*1.6-S*u,{r:[0,a,0],g:1.35}); } }
+    trim(k,l,2);
+  }
+};
+export function floorModel(type,l){
+  const k=new Kit(); FL[type](k,l); const g=k.build();
+  if(type==='magic'){ // svävande kristaller
+    const c=new Kit(), n=Math.min(2+l,7); c.ring(n,2.75,1.15,new T.OctahedronGeometry(.23),'#7fe9ff',{s:[1,1.9,1],g:1.7});
+    g.spin=c.build(); g.add(g.spin);
+  }
+  return g;
+}
+
+export function imp(){
+  const k=new Kit(), G='#5fae6a', D='#3f8557';
+  k.add(ball(.42,14),G,0,.5,0,{s:[1,.95,.9],j:0}); k.add(ball(.28,10),'#a9d88a',0,.42,.2,{j:0}); k.add(ball(.4,14),G,0,1,.05,{s:[1.1,.9,.95],j:0});
+  for(const s of [-1,1]){
+    k.add(cone(.15,.62,6),G,s*.58,1.12,0,{r:[0,0,-s*1.25],j:0}); k.add(cone(.07,.28,6),'#f2e3c0',s*.18,1.42,.05,{r:[0,0,-s*.25],j:0});
+    k.add(ball(.14,8),D,s*.2,.1,.08,{s:[1,.7,1.4],j:0}); k.add(ball(.12,8),D,s*.44,.55,.15,{j:0});
+    k.add(ball(.105,8),'#ffe45c',s*.17,1.06,.39,{g:1.9});
+    k.add(cone(.04,.12,5),'#fff',s*.1,.86,.4,{r:[Math.PI,0,0],j:0});
+  }
+  k.add(ball(.08,8),D,0,.96,.45,{j:0}); k.add(box(.7,.16,.62),'#8a4a2c',0,.3,0,{j:0});
+  k.add(cyl(.12,.06,.75,7),'#7b4c2e',.5,.85,.3,{r:[.5,0,-.2],j:0}); return k.geos();
+}
+export function troll(){
+  const k=new Kit(), G='#7b7f9e', D='#5b5d7e';
+  k.add(ball(.95,14),G,0,1.15,0,{s:[1.05,1,.85],j:0}); k.add(ball(.6,12),'#9a9bb4',0,.98,.42,{j:0}); k.add(ball(.52,12),G,0,2.05,.35,{s:[1.1,.9,1],j:0});
+  k.add(box(.95,.2,.3,.1),D,0,2.2,.72,{j:0});
+  for(const s of [-1,1]){
+    k.add(ball(.42,10),G,s*.95,1.65,0,{j:0}); k.add(cyl(.22,.3,1,10),G,s*1.13,1.05,.2,{r:[-.25,0,s*.15],j:0}); k.add(ball(.35,10),D,s*1.18,.52,.35,{j:0});
+    k.add(cyl(.32,.36,.5,10),D,s*.45,.25,0,{j:0}); k.add(ball(.3,8),D,s*.45,.12,.2,{s:[1,.6,1.3],j:0});
+    k.add(ball(.1,8),'#ff9a3c',s*.22,2.07,.83,{g:2.3}); k.add(cone(.09,.36,6),'#f5e6c4',s*.27,1.92,.82,{r:[-.1,0,-s*.15],j:0});
+    for(let i=0;i<4;i++) k.add(ball(rnd(.16,.28),7),pickC(['#5c8f58','#6fa262']),s*rnd(.5,1.1),rnd(1.88,2.02),rnd(-.35,.15));
+  }
+  k.add(ball(.16,8),D,0,1.98,.87,{j:0}); for(let i=0;i<6;i++) k.add(rock(rnd(.2,.32)),D,rnd(-.6,.6),rnd(1.1,1.9),-.68,{r:[rnd(0,6),0,0]});
+  k.add(box(1.5,.28,1.35,.1),'#7a4230',0,.55,0,{j:0}); return k.geos();
+}
+
+/** Byhus till omgivningen, läggs in i ett gemensamt Kit. */
+export function hut(k,x,y,z,a,s){
+  const S=Math.sin(a), C=Math.cos(a), at=(geo,c,X,Y,Z,o={})=>k.add(geo,c,x+(X*C+Z*S)*s,y+Y*s,z+(-X*S+Z*C)*s,{...o,s:[s,s,s],r:[0,a+(o.ry||0),o.r?.[2]||0]});
+  const w=rnd(1.5,2.1), h=rnd(1.3,2.2), R=pickC(['#c65a4c','#d07054','#a94a52','#b5605f']);
+  at(box(w,h,1.6,0),pickC(['#ecd2ae','#dfc0a4','#e8dac4']),0,h/2,0); at(cone(w*.88,1.35,4),R,0,h+.6,0,{ry:Math.PI/4});
+  at(box(.36,.4,.06,0),WIN,-w*.22,h*.6,.81,{g:1.6}); at(box(.36,.4,.06,0),WIN,w*.22,h*.6,.81,{g:1.6}); at(box(.06,.4,.36,0),WIN,w/2,h*.6,0,{g:1.6}); at(box(.3,.8,.3,0),'#93858f',w*.28,h+.8,-.2);
+}
+export function tree(k,x,y,z,s){
+  if(Math.random()<.55){ // körsbärsträd
+    k.add(cyl(.1,.18,1.3,6),'#5d3b35',x,y+.65*s,z,{s:[s,s,s]});
+    for(let i=0;i<6;i++) k.add(ball(rnd(.45,.75),7),pickC(['#f19ab4','#e67f9f','#f7b8c6','#dd7295']),x+rnd(-.6,.6)*s,y+rnd(1.3,2.1)*s,z+rnd(-.6,.6)*s,{s:[s,s*.85,s]});
+  }else{
+    k.add(cyl(.1,.16,.7,6),'#5d3b35',x,y+.35*s,z,{s:[s,s,s]});
+    for(let i=0;i<4;i++) k.add(cone(1-i*.2,1,7),pickC(['#3f7a63','#35695c','#4b8a68']),x,y+(.9+i*.6)*s,z,{s:[s,s,s],r:[0,rnd(0,3),0]});
+  }
+}
