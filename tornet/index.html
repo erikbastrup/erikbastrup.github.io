@@ -29,8 +29,6 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .skill i{display:block;position:relative;width:66px;height:66px;margin:0 auto 5px;border-radius:50%;overflow:hidden;border:2px solid #ffdc9a;background:#4b3266 center/cover;box-shadow:0 4px 16px #0007}
 .skill i::after{content:"";position:absolute;inset:0;background:conic-gradient(rgba(20,10,35,.8) calc(var(--c)*1turn),transparent 0)}
 .skill.wait i{border-color:#a38cae}
-.ham i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px;border-color:#a38cae}.ham i::after{content:none}
-.ham.on i{border-color:#ffd070;box-shadow:0 0 18px #ffb84d}.ham.open i{background:#8a5a34}
 .skill:active i{transform:scale(.93)}
 #ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(env(safe-area-inset-top) + 70px) 14px calc(env(safe-area-inset-bottom) + 22px);
   justify-content:flex-end;pointer-events:none;transition:opacity .3s}
@@ -51,11 +49,18 @@ h2{font-size:25px;color:#ffedc4;margin-bottom:12px;text-shadow:0 2px 8px #0009}
 .card b{font-size:15px;line-height:1.15;color:#ffe4ab;hyphens:auto;overflow-wrap:break-word;max-width:100%}
 .card span{font-size:13px;line-height:1.3;margin-top:5px}
 .card em{font-style:normal;font-size:12px;font-weight:800;margin-top:auto;padding-top:7px;color:#ffc46b}
-#tags{position:fixed;z-index:1;inset:0;pointer-events:none;overflow:hidden}
-.tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;padding:5px 11px;border-radius:14px;background:rgba(62,40,88,.92);border:1.5px solid #ffcf80;box-shadow:0 4px 14px #0006;font-size:12px;line-height:1.3;white-space:nowrap;text-align:center}
-.tag b{color:#ffe4ab}.tag em{display:block;font-style:normal;font-weight:800;font-size:14px;color:#ffd070}
-.tag:active{filter:brightness(1.25)}
-.tag:disabled{border-color:rgba(255,220,160,.25);background:rgba(45,30,62,.72);cursor:default}.tag:disabled>*{opacity:.6}
+#menu{position:fixed;z-index:1;left:0;right:0;margin:auto;bottom:calc(env(safe-area-inset-bottom) + 92px);width:calc(100% - 24px);max-width:400px;padding:6px 9px 9px;border-radius:18px;background:rgba(56,36,80,.94);border:1px solid rgba(255,220,160,.4);box-shadow:0 8px 28px #0007}
+#menu[hidden]{display:none}
+.mt{display:flex;align-items:center}.mt h2{flex:1;text-align:left;font-size:19px;margin:0 0 0 4px}.mt button{width:44px;height:38px;background:none;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.item{min-width:0;display:flex;flex-direction:column;align-items:center;padding:3px 4px 7px;border-radius:13px;background:rgba(255,220,160,.09);border:1px solid rgba(255,220,160,.28);font-size:11.5px;line-height:1.3}
+.item.own{background:rgba(255,200,110,.2);border-color:#f3b566}
+.item img{height:56px;width:100%;object-fit:contain}.item b{font-size:13px;color:#ffe4ab;white-space:nowrap}.item em{font-style:normal;font-size:14px;font-weight:800;color:#ffd070;margin-top:2px;white-space:nowrap}
+.item.wide{grid-column:1/-1;flex-direction:row;gap:9px;padding:6px 12px;min-height:48px;text-align:left}.wide i{font-style:normal;font-size:25px}.wide span{flex:1}.wide b{display:block}
+.item:active{filter:brightness(1.25)}.item:disabled{opacity:.5;cursor:default}
+#menu.low{bottom:calc(env(safe-area-inset-bottom) + 14px)}
+.many .skill{width:62px;font-size:10.5px}.many .skill i{width:52px;height:52px}
+#gold.on{border-color:#ffd070;box-shadow:0 0 14px #ffb84d99}
 .tip{margin:0 0 4px;max-width:320px;font-size:15px}
 #ov.pick .play{padding:12px 40px;margin-top:3px}
 .again{background:none;margin-top:16px;padding:10px 20px;font-size:16px;font-weight:700;text-decoration:underline}
@@ -74,8 +79,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </div>
 <div id="msg" class="serif"></div>
 <div id="skills"></div>
-<div id="tags"></div>
+<div id="menu" hidden></div>
 <div id="ov" class="menu"><div class="sub">Laddar …</div></div>
-<script type="module" src="game.js?v=4"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>

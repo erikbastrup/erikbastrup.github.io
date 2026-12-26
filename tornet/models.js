@@ -155,6 +155,40 @@ const FL={
     trim(k,l,2);
   }
 };
+FL.ice=(k,l)=>{
+  k.add(cyl(1.6,1.75,FH,24),'#a9d4ec',0,FH/2,0); k.add(cyl(2.35,2.15,.24,24),'#e8f6ff',0,.12,0); k.add(cyl(2.4,2,.26,24),'#d3ecfb',0,2.05,0);
+  k.ring(8,1.62,1.15,box(.6,1.05,.14),'#5d8fc0'); k.ring(8,1.67,1.15,box(.46,.9,.14,0),'#9feaff',{g:1.5}); k.ring(8,1.73,1.15,box(.05,.95,.1,0),'#e8f6ff');
+  k.ring(8,2.08,1.1,cone(.16,1.8,6),'#d9f3ff',{},Math.PI/8); k.ring(8,2.08,1.15,cone(.15,1.75,6),'#c2e8fb',{r:[Math.PI,0,0]},Math.PI/8);
+  for(let i=0;i<30;i++){ const a=i/30*TAU; k.add(cone(.09,rnd(.3,.75),5),'#e6f8ff',Math.sin(a)*2.27,1.72,Math.cos(a)*2.27,{r:[Math.PI,0,0]}); }
+  for(let i=0;i<18;i++){ const a=i/18*TAU; k.add(ball(rnd(.24,.36),8),'#ffffff',Math.sin(a)*2.12,2.14,Math.cos(a)*2.12,{s:[1,.55,1],j:.03}); }
+  trim(k,l,2.2);
+};
+FL.dragon=(k,l)=>{
+  k.add(cyl(1.6,1.7,FH,8),'#b83232',0,FH/2,0,{r:[0,Math.PI/8,0]}); k.add(cyl(2.25,2.1,.2,8),'#5a2530',0,.1,0,{r:[0,Math.PI/8,0]});
+  k.ring(8,1.72,1.05,cyl(.1,.1,1.9,8),GOLD,{},Math.PI/8); k.ring(8,1.56,.95,box(.8,.85,.1,0),'#ff8a35',{g:1.7});
+  for(const x of [-.2,0,.2]) k.ring(8,1.62,.95,box(.05,.9,.08,0),'#5a2530',{r:[0,x*.6,0]}); k.ring(8,1.63,.95,box(.85,.05,.08,0),'#5a2530');
+  k.ring(16,2.12,.4,box(.07,.45,.07,0),GOLD); k.ring(8,2.02,.62,box(1.66,.08,.1),'#b83232');
+  shingles(k,8,2.85,.7,1.6,['#3b3350','#463c5e','#32294a'],4,1.5,1.7);
+  for(let i=0;i<8;i++){ const a=(i+.5)/8*TAU, S=Math.sin(a), C=Math.cos(a); k.add(cone(.1,.6,6),GOLD,S*2.92,1.82,C*2.92,{r:[.75,a,0]}); k.add(ball(.17,8),'#ff5a3c',S*2.78,1.33,C*2.78,{g:1.8,s:[1,1.25,1]}); k.add(box(.03,.2,.03,0),GOLD,S*2.78,1.62,C*2.78); }
+  trim(k,l,2.15);
+};
+FL.bell=(k,l)=>{
+  k.add(cyl(2.2,2.1,.22,16),WOOD,0,.11,0); k.add(cyl(2.2,1.95,.26,16),WOOD,0,2.1,0); k.add(cyl(.22,.26,2,10),DARK,0,1.1,0);
+  k.ring(8,1.85,1.1,box(.24,1.9,.24),CREAM,{},Math.PI/8); k.ring(8,1.78,1.88,box(1.25,.16,.18),'#8a5230');
+  for(const s of [-1,1]) k.ring(8,1.8,1.66,box(.5,.12,.14),'#8a5230',{r:[0,s*.28,s*.7]},s*.27);
+  k.ring(16,1.98,.42,box(.08,.42,.08,0),CREAM); k.ring(8,1.92,.64,box(1.55,.09,.13),'#8a5230');
+  for(let i=0;i<4;i++){ const a=(i+.5)*Math.PI/2, x=Math.sin(a)*1.02, z=Math.cos(a)*1.02; k.add(cyl(.2,.32,.4,16),GOLD,x,1.52,z,{j:0}); k.add(cyl(.32,.54,.42,16),GOLD,x,1.12,z,{j:0}); k.add(torus(.53,.07,18),'#c98a2c',x,.92,z,{r:[Math.PI/2,0,0],j:0}); k.add(ball(.13,8),'#7a5320',x,.84,z); k.add(ball(.18,8),GOLD,x,1.74,z); }
+  k.ring(8,2.05,1.6,ball(.13,8),WIN,{g:2.4},Math.PI/8); trim(k,l,2.12);
+};
+/** Draken som flyger runt pagoden. Vingarna är egna delar så att de kan slå. */
+export function dragon(){
+  const g=new T.Group(), k=new Kit(), R='#d8483c', Y='#ffcf7a';
+  for(let i=0;i<9;i++){ const t=i/8, z=.9-t*2.9, r=.36*(1-t*.82)+.03; k.add(ball(r,10),R,0,Math.sin(t*5)*.16,z,{s:[1,1,1.25],j:.03}); k.add(cone(r*.3,r*.85,5),Y,0,Math.sin(t*5)*.16+r*1.05,z); }
+  k.add(ball(.36,12),R,0,.28,1.25,{s:[1,.9,1.15],j:0}); k.add(box(.36,.22,.42,.09),R,0,.2,1.62,{j:0}); k.add(cone(.26,.45,4),Y,0,0,-2.25,{r:[-Math.PI/2,0,0],s:[1,1,.3]});
+  for(const s of [-1,1]){ k.add(cone(.07,.42,6),Y,s*.17,.62,1.08,{r:[-.6,0,-s*.25]}); k.add(ball(.085,8),'#fff27a',s*.22,.4,1.5,{g:2}); }
+  g.add(k.build()); g.wings=[-1,1].map(s=>{ const w=new Kit(); for(let i=0;i<3;i++) w.add(cone(.5-i*.08,1.75-i*.3,3),['#f07a4a','#e8653f','#d8483c'][i],s*.85,0,.15-i*.38,{r:[0,s*i*.28,-s*Math.PI/2],s:[1,1,.12],j:.03}); const m=w.build(); m.position.set(s*.2,.2,.25); g.add(m); return m; });
+  return g;
+}
 export function floorModel(type,l){
   const k=new Kit(); FL[type](k,l); const g=k.build();
   if(type==='magic'){ // svävande kristaller
