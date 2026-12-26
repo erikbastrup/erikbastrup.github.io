@@ -1,6 +1,6 @@
 // Omgivningen: himmel, hav, berg, ön med stigar, by och träd.
 import * as T from './three.min.js';
-import {Kit,rnd,TAU,hut,tree,rock,solid,glow,cyl,box,ball} from './models.js?v=3';
+import {Kit,rnd,TAU,hut,tree,rock,solid,glow,cyl,box,ball} from './models.js?v=4';
 
 export const PATHS=5, SPAWN=21, WALL=3.5, ISLE=29;
 const HORIZON='#d99a9c', SUN=new T.Vector3(-.62,.3,-.72).normalize();

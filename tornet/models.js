@@ -56,7 +56,8 @@ function shingles(k,n,rad,h,y,cols,rows=9,pow=1.35,top=0){
 }
 const lantern=(k,x,y,z)=>{ k.add(box(.05,.16,.05,0),DARK,x,y+.17,z); k.add(ball(.12,8),WIN,x,y,z,{g:2.6}); k.add(cone(.15,.12,6),DARK,x,y+.13,z); };
 
-export function cottage(){
+/** Stugan får stenfot, guldband, stödpelare och till sist lysande ring när den förstärks. */
+export function cottage(l=1){
   const k=new Kit(), W=1.95;
   k.add(cyl(2.2,2.35,.6,32),'#8d8595',0,.2,0);
   for(let i=0;i<46;i++){ const a=rnd(.32,TAU-.32); k.add(rock(rnd(.17,.3)),pickC(['#9b93a4','#80788c','#aaa0a8']),Math.sin(a)*2.27,rnd(.05,.45),Math.cos(a)*2.27,{r:[rnd(0,6),rnd(0,6),0]}); }
@@ -81,6 +82,9 @@ export function cottage(){
     }
   }
   for(let i=0;i<26;i++){ const a=rnd(.5,TAU-.5); k.add(ball(rnd(.2,.4),8),pickC(['#4f8a55','#6aa05a','#e58aa6','#3f7550']),Math.sin(a)*rnd(2.5,2.8),rnd(0,.15),Math.cos(a)*rnd(2.5,2.8)); }
+  if(l>1) for(let i=0;i<8;i++){ const a=(i+.5)*Math.PI/4, S=Math.sin(a), C=Math.cos(a); k.add(box(.62,1.15+Math.min(l-2,2)*.45,.6,.1),'#a79dac',S*2.2,.75+Math.min(l-2,2)*.22,C*2.2,{r:[0,a,0]}); k.add(box(.74,.16,.72,.05),l>2?GOLD:'#857a8c',S*2.2,1.38+Math.min(l-2,2)*.45,C*2.2,{r:[0,a,0]}); }
+  if(l>3) k.add(torus(2.06,.07,36),GOLD,0,2.5,0,{r:[Math.PI/2,0,0]});
+  if(l>4) k.add(torus(2.2,.05,40),'#7ff0ff',0,2.62,0,{r:[Math.PI/2,0,0],g:2.4});
   k.h=2.62; return k;
 }
 const pickC=a=>a[Math.random()*a.length|0];
@@ -113,6 +117,7 @@ function trim(k,l,r){ // nivåmärken: guldband, vimplar och till sist lysande r
   if(l>1){ for(let i=0;i<Math.min(l-1,3);i++) k.add(torus(r+.05,.055),GOLD,0,.2+i*.15,0,{r:[Math.PI/2,0,0]}); k.ring(8,r+.08,.27,ball(.1,8),GOLD); }
   if(l>2) for(let i=0;i<4;i++){ const a=(i+.5)*Math.PI/2, S=Math.sin(a), C=Math.cos(a); k.add(cyl(.03,.03,1.2,6),GOLD,S*(r+.4),1.7,C*(r+.4),{r:[.5,a,0]}); k.add(box(.42,.75,.03,0),'#e0574f',S*(r+.68),1.72,C*(r+.68),{r:[0,a,0]}); }
   if(l>3) k.add(torus(r+.12,.045,40),'#7ff0ff',0,2.12,0,{r:[Math.PI/2,0,0],g:2.4});
+  if(l>4){ k.add(torus(r+.2,.05,40),'#ffb040',0,.1,0,{r:[Math.PI/2,0,0],g:2.6}); k.ring(8,r+.2,.45,new T.OctahedronGeometry(.17),'#ffb040',{g:2.2},Math.PI/8); }
 }
 const FL={
   arrow(k,l){
